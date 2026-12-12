@@ -31,9 +31,9 @@ export function Finder({ active = false }: { active?: boolean }) {
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.middle]}>
       <Svg width="100%" height="100%" viewBox="0 0 340 224" preserveAspectRatio="xMidYMid slice">
         <Defs>
-          <RadialGradient id="glow" cx=".5" cy=".46" rx=".7" ry=".85">
+          <RadialGradient id="glow" cx="50%" cy="46%" rx="70%" ry="85%">
             <Stop offset="0" stopColor="#394F31" />
-            <Stop offset=".63" stopColor="#1B2924" />
+            <Stop offset={0.63} stopColor="#1B2924" />
             <Stop offset="1" stopColor="#131D1D" />
           </RadialGradient>
         </Defs>

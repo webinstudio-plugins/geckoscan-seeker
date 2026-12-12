@@ -48,12 +48,24 @@ def record_demo():
 
 
 def tree():
+    adb("shell", "rm", "-f", "/sdcard/current.xml", check=False)
     adb("shell", "uiautomator", "dump", "/sdcard/current.xml", check=False)
     text = adb("exec-out", "cat", "/sdcard/current.xml", check=False)
     try:
-        return list(ET.fromstring(text).iter("node"))
+        nodes = list(ET.fromstring(text).iter("node"))
     except ET.ParseError:
         return []
+    # API 35 can show this unrelated launcher dialog during first boot. Never
+    # dismiss an ANR for GeckoScan, Fake Wallet, System UI, or any other app.
+    if any(n.get("text") == "Pixel Launcher isn't responding" for n in nodes):
+        for n in nodes:
+            if n.get("resource-id") == "android:id/aerr_close":
+                print("Clearing the disposable emulator's Pixel Launcher dialog", flush=True)
+                x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds", "")))
+                adb("shell", "input", "tap", str((x1+x2)//2), str((y1+y2)//2))
+                time.sleep(1)
+                return []
+    return nodes
 
 
 def label(node):
@@ -126,6 +138,10 @@ def main():
         raise RuntimeError("This script requires a GitHub Actions emulator.")
     assert "Success" in adb("install", "fakewallet.apk")
     assert "Success" in adb("install", os.environ["APK"])
+    adb("shell", "wm", "size", "864x1920")
+    adb("shell", "wm", "density", "336")
+    time.sleep(2)
+    tree()
     adb("shell", "pm", "grant", APP, "android.permission.POST_NOTIFICATIONS")
     adb("shell", "pm", "grant", APP, "android.permission.CAMERA")
     adb("logcat", "-c")
