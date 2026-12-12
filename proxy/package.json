@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.ts",
     "test:live": "node --env-file-if-exists=.env.local --test test/live.ts",
+    "test:worker": "node --test test/worker-live.ts",
     "build": "esbuild src/worker.ts --bundle --format=esm --platform=browser --target=es2022 --outfile=dist/server/index.js",
     "deploy": "wrangler deploy"
   },

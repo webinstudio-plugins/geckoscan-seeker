@@ -85,6 +85,21 @@ test('limits per client, caps upstream misses and withholds upstream details', a
   assert.equal((await handle(req('/health'), 'tester')).status, 429)
   assert.equal((await handle(req('/health'), 'different')).status, 200)
 })
+test('a cached quote retains its observation time across slow network requests', async () => {
+  let time = 500
+  const handle = createService({
+    now: () => time,
+    upstream: async () => {
+      time += 800
+      return prices
+    },
+  })
+  const initial = await (await handle(req(quotePath))).json()
+  time += 2000
+  const cached = await (await handle(req(quotePath))).json()
+  assert.equal(initial.asOf, 1300)
+  assert.equal(initial.asOf, cached.asOf)
+})
 test('uses the requested asset direction and excludes old trades', () => {
   const now = Date.now()
   const buy = {

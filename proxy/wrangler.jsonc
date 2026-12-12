@@ -3,6 +3,7 @@
   "name": "geckoscan-seeker",
   "main": "src/worker.ts",
   "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["fetch_redirect_error"],
   "workers_dev": true,
   "observability": { "enabled": false }
 }

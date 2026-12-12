@@ -96,7 +96,9 @@ export function createService(config: Config = {}) {
       if (pathname === '/health') return json({ ok: true, source, attribution, link: attributionUrl })
       if (search && pathname !== '/v1/quotes') throw new MarketError(400, 'Unexpected parameters.')
       let data: unknown
-      let asOf = now()
+      // A cached quote must keep its original observation time, even on
+      // the first response while the upstream request is still settling.
+      let asOf = Infinity
       const read: Read = async (path, seconds) => {
         const hit = await load(path, seconds)
         if (seconds <= 60) asOf = Math.min(asOf, hit.time)
@@ -121,7 +123,7 @@ export function createService(config: Config = {}) {
         if (source !== 'pro') throw new MarketError(503, 'Wallet PnL needs a Pro proxy.')
         data = await pnl(id, read)
       } else throw new MarketError(404, 'Unknown endpoint.')
-      return json({ data, source, asOf, attribution, link: attributionUrl })
+      return json({ data, source, asOf: Number.isFinite(asOf) ? asOf : now(), attribution, link: attributionUrl })
     } catch (err) {
       // No request headers, stack, raw responses or upstream exceptions are reflected.
       if (err instanceof MarketError) return json({ error: err.message }, err.status)

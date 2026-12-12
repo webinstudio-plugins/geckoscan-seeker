@@ -19,7 +19,7 @@ The Android app sends no CoinGecko key. A successful `/health` reports `public` 
 ## Cloudflare Workers
 
 1. From `proxy/`, install dependencies with `npm ci`.
-2. Inspect the package using `npx wrangler deploy --dry-run`. Edit the Worker name in `wrangler.jsonc` if necessary.
+2. Run `npm run test:worker` to check a live, keyless SKR price and the cache in the local Workers runtime. Inspect the package using `npx wrangler deploy --dry-run`. Edit the Worker name in `wrangler.jsonc` if necessary. Keep the `fetch_redirect_error` flag so outbound requests can refuse redirects.
 3. Authenticate with `npx wrangler login`, then run `npx wrangler deploy`.
 4. Add a production credential through the [Workers secrets prompt](https://developers.cloudflare.com/workers/configuration/secrets/) using `npx wrangler secret put COINGECKO_PRO_API_KEY`. Keep its value out of command arguments and build logs.
 5. Verify `https://<worker>.<subdomain>.workers.dev/health` and a scan. Use that HTTPS origin in the app.
