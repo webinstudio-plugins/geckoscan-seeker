@@ -31,6 +31,7 @@ export type Pool = {
   volume: Value
 }
 export type Flow = { buys: number; sells: number; basis: 'trades' | 'hour' }
+export type Trade = { at: number; side: 'buy' | 'sell'; usd: Value }
 export type Security = {
   mintAuthority: boolean | null
   freezeAuthority: boolean | null
@@ -45,6 +46,7 @@ export type Scan = Row &
     pools: Pool[]
     candles: number[][]
     flow: Flow | null
+    trades: Trade[]
     partial: string[]
   }
 export type Pnl = {

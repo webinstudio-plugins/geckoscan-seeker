@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "brand": "node brand.mjs",
+    "companion": "node companion.mjs",
+    "check:companion": "node companion.mjs --check && node --test companion.test.mjs",
     "screenshots": "node screenshots.mjs",
     "scan": "node secrets.mjs"
   },

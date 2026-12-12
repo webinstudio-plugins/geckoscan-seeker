@@ -1,5 +1,5 @@
 import { isMint } from './tokens.ts'
-import type { Flow, Pool, Security, Value } from './model.ts'
+import type { Flow, Pool, Security, Trade, Value } from './model.ts'
 
 type RecordValue = Record<string, unknown>
 export const record = (x: unknown): RecordValue =>
@@ -65,24 +65,38 @@ export function security(info: RecordValue, top: RecordValue): Security {
     largest: holders[0] ?? null,
   }
 }
-export function flowFor(mint: string, trades: unknown, pool: unknown, now: number): Flow | null {
-  let buys = 0,
-    sells = 0
-  for (const trade of array(record(trades).data).slice(0, 100)) {
+// Classify relative to the requested mint, even when it is the pool's quote asset.
+// Keep the original hourly sample for scoring. Only publish the latest 10 fills
+// and never pass a provider's wallet addresses or transaction data to a client.
+export function activityFor(
+  mint: string,
+  response: unknown,
+  pool: unknown,
+  now: number,
+): { flow: Flow | null; trades: Trade[] } {
+  const trades: Trade[] = []
+  for (const trade of array(record(response).data).slice(0, 100)) {
     const t = attrs(trade)
     const at = Date.parse(clean(t.block_timestamp, ''))
     if (!Number.isFinite(at) || at < now - 3600000 || at > now + 60000) continue
-    if (t.to_token_address === mint) buys++
-    else if (t.from_token_address === mint) sells++
+    const side = t.to_token_address === mint ? 'buy' : t.from_token_address === mint ? 'sell' : null
+    if (!side) continue
+    const usd = num(t.volume_in_usd)
+    trades.push({ at, side, usd: usd !== null && usd >= 0 ? usd : null })
   }
-  if (buys + sells > 0) return { buys, sells, basis: 'trades' }
+  if (trades.length) {
+    const buys = trades.filter((t) => t.side === 'buy').length
+    return {
+      flow: { buys, sells: trades.length - buys, basis: 'trades' },
+      trades: trades.sort((a, b) => b.at - a.at).slice(0, 10),
+    }
+  }
   const hour = record(record(attrs(pool).transactions).h1)
   const b = num(hour.buys),
     s = num(hour.sells)
-  if (b === null || s === null) return null
-  return related(pool, 'base_token') === mint
-    ? { buys: b, sells: s, basis: 'hour' }
-    : { buys: s, sells: b, basis: 'hour' }
+  if (b === null || s === null) return { flow: null, trades }
+  const base = related(pool, 'base_token') === mint
+  return { flow: { buys: base ? b : s, sells: base ? s : b, basis: 'hour' }, trades }
 }
 export function candlesFor(data: unknown): number[][] {
   return array(details(data).ohlcv_list)

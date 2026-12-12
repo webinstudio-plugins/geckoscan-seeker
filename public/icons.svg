@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="scan" viewBox="0 0 24 24">
+    <path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3M3 12h18"/>
+  </symbol>
+  <symbol id="markets" viewBox="0 0 24 24">
+    <path d="M3 3v16a2 2 0 0 0 2 2h16M8 15v-5m6 5V5m6 10V8"/>
+  </symbol>
+  <symbol id="phone" viewBox="0 0 24 24">
+    <rect x="5.5" y="2" width="13" height="20" rx="3"/><path d="M11 18.5h2"/>
+  </symbol>
+  <symbol id="play" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9.5"/><path fill="currentColor" stroke="none" d="M10 7.8 16.5 12 10 16.2z"/>
+  </symbol>
+  <symbol id="download" viewBox="0 0 24 24">
+    <path d="M12 3v12M7 10l5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/>
+  </symbol>
+  <symbol id="search" viewBox="0 0 24 24">
+    <circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>
+  </symbol>
+  <symbol id="paste" viewBox="0 0 24 24">
+    <path d="M8 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 13l3 3 3-3m-3 3v-6"/>
+    <rect x="8" y="2" width="8" height="5" rx="2"/>
+  </symbol>
+  <symbol id="shield" viewBox="0 0 24 24">
+    <path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8.7 11.7l2.3 2.4 4.5-5"/>
+  </symbol>
+  <symbol id="risk" viewBox="0 0 24 24">
+    <path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM12 8v4m0 3h.01"/>
+  </symbol>
+  <symbol id="external" viewBox="0 0 24 24">
+    <path d="M6 18 18 6M6 6h12v12"/>
+  </symbol>
+  <symbol id="arrow" viewBox="0 0 24 24">
+    <path d="M4 12h16m-7-7 7 7-7 7"/>
+  </symbol>
+  <symbol id="copy" viewBox="0 0 24 24">
+    <rect x="8.5" y="8.5" width="12.5" height="12.5" rx="2"/><path d="M15.5 5V4.5a2 2 0 0 0-2-2H5a2.5 2.5 0 0 0-2.5 2.5v8.5a2 2 0 0 0 2 2H5"/>
+  </symbol>
+  <symbol id="refresh" viewBox="0 0 24 24">
+    <path d="M20.5 4.5V10H15M3.5 19.5V14H9M4.5 8a8.3 8.3 0 0 1 15.8 1M3.7 15a8.3 8.3 0 0 0 15.8 1"/>
+  </symbol>
+  <symbol id="link" viewBox="0 0 24 24">
+    <path d="m10 7 2.5-2.5a5 5 0 1 1 7 7L17 14m-3 3-2.5 2.5a5 5 0 1 1-7-7L7 10m1 6 8-8"/>
+  </symbol>
+  <symbol id="line" viewBox="0 0 24 24">
+    <path d="m2 17 6-7 5 4 8-10"/>
+  </symbol>
+  <symbol id="candles" viewBox="0 0 24 24">
+    <path d="M5 6V3m0 10v4m7-7V6m0 11v4m7-16V2m0 10v4"/><rect x="3" y="6" width="4" height="7" rx=".7"/><rect x="10" y="10" width="4" height="7" rx=".7"/><rect x="17" y="5" width="4" height="7" rx=".7"/>
+  </symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5m0-9v.5"/></symbol>
+  <symbol id="liquidity" viewBox="0 0 24 24">
+    <path d="M12 2Q5 10 5 14a7 7 0 0 0 14 0Q19 10 12 2ZM9 15q.5 2 3 2.5"/>
+  </symbol>
+  <symbol id="time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="layers" viewBox="0 0 24 24">
+    <path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>
+  </symbol>
+  <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+  <symbol id="trend" viewBox="0 0 24 24"><path d="m2 17 7-7 4 4 9-9m-7 0h7v7"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6M4 4l6 6m10 4v6h-6m6 0-6-6"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+  <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+</svg>

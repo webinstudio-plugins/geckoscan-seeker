@@ -4,7 +4,7 @@ import {
   candlesFor,
   clean,
   details,
-  flowFor,
+  activityFor,
   imageUrl,
   num,
   record,
@@ -123,7 +123,7 @@ export async function scan(mint: string, read: Read, source: Source, now = Date.
     reference: null,
     pools,
     candles: candlesFor(ohlcv),
-    flow: flowFor(mint, trades, rawPools[0], now),
+    ...activityFor(mint, trades, rawPools[0], now),
     ...security(info, details(holderList)),
     partial: partial.sort(),
   }

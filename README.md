@@ -2,9 +2,15 @@
 
 **Scan a Solana token before you buy it.** Check the liquidity behind the price, see who can mint or freeze tokens, then set an alert so you can put the phone away.
 
-[Download the Android APK](https://github.com/webinstudio-plugins/geckoscan-seeker/releases/latest/download/geckoscan-seeker-release.apk) · [SHA-256](https://github.com/webinstudio-plugins/geckoscan-seeker/releases/latest/download/geckoscan-seeker-release.apk.sha256) · [Android builds](https://github.com/webinstudio-plugins/geckoscan-seeker/actions/workflows/build-apk.yml) · [Powered by CoinGecko API](https://www.coingecko.com/en/api)
+[**Open the live scanner**](https://geckoscan-seeker.vercel.app/) · [**Download the signed v1.1.0 APK**](https://github.com/webinstudio-plugins/geckoscan-seeker/releases/download/v1.1.0/geckoscan-seeker-release.apk) · [Watch the narrated demo (2:53)](https://youtu.be/LHh-q_YKr7Q) · [Powered by CoinGecko API](https://www.coingecko.com/en/api)
 
 Built for the [Superteam × CoinGecko Long Tail Seeker Mobile Apps track](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data). Native Android with Expo 58, React Native, TypeScript and Solana Mobile Wallet Adapter. The phone runs native views and a bundled Hermes program. It needs no browser shell, WebView, Metro server or Expo Go.
+
+## Try the live companion
+
+[geckoscan-seeker.vercel.app](https://geckoscan-seeker.vercel.app/) serves the web companion and the CoinGecko Pro proxy used by the signed release. SKR opens automatically. Paste a Solana mint or select a trending pool, new pool or tokenized real-world asset. Inspect an hourly candle, then open **View risk breakdown** to see the same scoring rules the phone uses.
+
+**Verify the release.** The [Android 15 build and emulator run](https://github.com/webinstudio-plugins/geckoscan-seeker/actions/runs/48933763962) passed for [v1.1.0](https://github.com/webinstudio-plugins/geckoscan-seeker/releases/tag/v1.1.0). Compare the [APK file checksum](https://github.com/webinstudio-plugins/geckoscan-seeker/releases/download/v1.1.0/geckoscan-seeker-release.apk.sha256) with your download. The [live Digital Asset Links statement](https://geckoscan-seeker.vercel.app/.well-known/assetlinks.json) names `com.webinstudio.geckoscan` and exactly matches the SHA-256 of the release signing certificate. Click either status badge to inspect that response and [Pro health](https://geckoscan-seeker.vercel.app/health) in real time.
 
 <p>
   <img src="docs/screenshots/android-scan.png" width="24%" alt="Native scanner with QR camera and paste controls">
@@ -13,7 +19,7 @@ Built for the [Superteam × CoinGecko Long Tail Seeker Mobile Apps track](https:
   <img src="docs/screenshots/android-wallet.png" width="24%" alt="Verified devnet signature from Solana Mobile Fake Wallet">
 </p>
 
-These are Android 15 emulator captures from the [v1.0.0 release run](https://github.com/webinstudio-plugins/geckoscan-seeker/actions/runs/48914731490). The app used CoinGecko’s public onchain feed and a disposable devnet account. The liquidity threshold was deliberately set below the live value to show immediate delivery. [See the APK checksum and repeat the signature checks](docs/TESTING.md#v100-release-evidence).
+These Android 15 captures come from [run 48933763962](https://github.com/webinstudio-plugins/geckoscan-seeker/actions/runs/48933763962). The phone used the Pro proxy and a disposable devnet wallet. The liquidity target was set below the live value to trigger a notification immediately. [Check the APK and replay the signature](docs/TESTING.md#v110-release-evidence).
 
 ## Try it on Android
 
@@ -22,7 +28,7 @@ These are Android 15 emulator captures from the [v1.0.0 release run](https://git
 3. Select **Scan** and tap **SKR**, scan this QR on another screen, or paste the mint below. Drag across the hourly chart to feel each point and read its price and volume. Tap the risk score to inspect the reasons, then **Sign & verify** to include the mint in a new proof.
 4. Tap **Watch**. Choose a USD price or total DEX liquidity target. Tap the notification to return to that token. A swap always requires a separate review and wallet approval.
 
-**Wallet identity on the demo build.** The GitHub repository identifies this project. It cannot establish an Android domain association for github.com. Fake Wallet can show “Verification failed” for that website check during authorization. The separate **Signature verified** result is a local cryptographic check of your signed message. Use a disposable test wallet for the demo. A publisher can [verify a domain and a stable signing key](docs/DEPLOYMENT.md#android-wallet-identity) before distributing a production build.
+**Wallet identity.** The v1.1.0 APK uses `https://geckoscan-seeker.vercel.app` for Mobile Wallet Adapter identity. Wallets can verify the app and its signer against that origin. The **Signature verified** screen separately checks the wallet’s Ed25519 signature on the device. [How the two checks work](docs/DEPLOYMENT.md#android-wallet-identity).
 
 <img src="docs/qr/skr.png" width="148" alt="Solana mint QR for SKR">
 
@@ -30,7 +36,7 @@ These are Android 15 emulator captures from the [v1.0.0 release run](https://git
 SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3
 ```
 
-**Data source.** With no proxy origin configured, the APK reads CoinGecko's public [GeckoTerminal](https://www.geckoterminal.com/) onchain endpoints. They cover real prices, aggregate holder distribution, authorities, pools, candles and trades, with a small public request quota. For Analyst features, tap the source control in the top right and connect the [Pro proxy](docs/DEPLOYMENT.md). Only a server can use the Pro credential. The phone has no API key field.
+**Data source.** The v1.1.0 download is preconfigured for CoinGecko Pro. The source control lets you select another [proxy](docs/DEPLOYMENT.md) or the public [GeckoTerminal](https://www.geckoterminal.com/) feed. Source builds with no proxy configured default to public access. API credentials stay on the server.
 
 ## What the phone does
 
@@ -43,7 +49,7 @@ See [what leaves the phone](docs/PRIVACY.md) for camera, clipboard, watchlist, w
 | Alerts | Save up to 24 local price and liquidity thresholds. Rules fire on first match, then wait for a reset. Foreground checks run every minute. Android WorkManager schedules background checks at least 15 minutes apart and can delay them. |
 | Wallet | Verify an Ed25519 message, read SOL, SPL and Token-2022 accounts, check SKR and Seeker Genesis membership, estimate PnL or review an order. Disconnect to switch networks. |
 
-## Live Pro previews
+## Data previews
 
 Open the [SKR report](docs/screenshots/pro-scan.png) and [trending pools](docs/screenshots/pro-markets.png) for documentation renders from real local Pro proxy responses. Each PNG includes its UTC capture time. [The renderer](tools/screenshots.mjs) uses the app's pricing formatters and risk engine. It runs outside the Android bundle. [Powered by CoinGecko API](https://www.coingecko.com/en/api).
 
@@ -88,6 +94,8 @@ The official template was generated with `npx solana-mobile@latest create app --
 flowchart TD
   A[Camera or clipboard] --> B[Native Expo Android app]
   B --> C[GeckoScan proxy]
+  W[Read-only web companion] --> C
+  C --> R[Shared risk assessment]
   C --> D[CoinGecko Pro API]
   B -. public mode .-> E[CoinGecko GeckoTerminal]
   B --> F[Risk signals and price chart]
@@ -103,10 +111,10 @@ flowchart TD
 
 The [proxy](proxy/src/service.ts) exposes a small set of GET routes. Fixed origins, request validation, server-side headers, short caches, in-flight deduplication and client and upstream rate limits keep the mobile app separate from provider credentials. [Shared parsers](shared/market.ts) normalize results. An unavailable signal stays unknown.
 
-| Phone route | CoinGecko Pro data and purpose |
+| Route | CoinGecko Pro data and purpose |
 | --- | --- |
 | `/v1/scan/{mint}` | [Token info](https://docs.coingecko.com/reference/token-info-contract-address), [top holders](https://docs.coingecko.com/reference/top-token-holders-token-address), top pools and onchain simple price. Shows supply concentration, authorities, reserves, largest account, volume and pool age. |
-| Same scan | Hourly OHLCV and recent trades from a reference pool. Active pairs with canonical SOL or USDC come first, then other active pairs, then inactive pools. CoinGecko's ordering breaks ties. Trade direction follows the scanned mint even when it is the quote asset. The last hour uses up to 100 trades, with a labeled hourly pool-count fallback. |
+| Same scan | [Hourly OHLCV](https://docs.coingecko.com/reference/pool-ohlcv-contract-address) and [recent trades](https://docs.coingecko.com/reference/pool-trades-contract-address) from a reference pool. Active pairs with canonical SOL or USDC come first, then other active pairs, then inactive pools. CoinGecko's ordering breaks ties. Direction follows the scanned mint even when it is the quote asset. The proxy calculates `risk` from the shared engine. It returns up to ten recent fills in `trades` and keeps the original one-hour `flow` sample of up to 100 trades, with a labeled pool-count fallback. |
 | `/v1/quotes?mints=…` | Onchain token prices, total reserves, volume and 24h changes for batches of up to 24 mints. Used by alerts and portfolio valuation. |
 | `/v1/markets/{feed}` | Solana trending pools, new pools, simple price references and [RWA markets](https://docs.coingecko.com/reference/rwas-markets). RWA references aggregate tokenized markets and can differ from exchange prices. |
 | `/v1/pnl/{wallet}` | Opt-in [wallet PnL](https://docs.coingecko.com/reference/wallet-pnl) for Solana realized and unrealized trade results. Manual estimates use current holdings and entry prices provided during the wallet session. |
@@ -129,13 +137,16 @@ npm --prefix app run check:bundle
 npm --prefix proxy run typecheck
 npm --prefix proxy test
 npm --prefix proxy run build
+npm --prefix tools run check:companion
 node tools/secrets.mjs
 gh workflow run build-apk.yml --ref main -f publish=false
 ```
 
-The [workflow](.github/workflows/build-apk.yml) runs clean Expo prebuild, generates a signing identity, calls `./gradlew assembleRelease`, checks the signer and decompresses the APK for a credential scan. It installs the APK on an Android emulator and requires a verified Fake Wallet signature before publication. Use a version tag or `publish=true` for a release. [Testing and signing notes](docs/TESTING.md) cover the live tests, artifact checks, manual camera checklist and stable signing for future updates. Temporary CI signers differ across builds.
+The [workflow](.github/workflows/build-apk.yml) runs clean Expo prebuild, generates a signing identity, calls `./gradlew assembleRelease`, checks the signer and decompresses the APK for a credential scan. It installs the APK on an Android emulator and requires a verified Fake Wallet signature before publication. Use a version tag or `publish=true` for a release. [Testing and signing notes](docs/TESTING.md) cover the live tests, artifact checks, manual camera checklist and stable signing for future updates. Temporary CI signers differ across builds. [Rebuild the companion](docs/DEPLOYMENT.md#vercel) after shared changes.
 
-## Three-minute demo script
+## Demo walkthrough
+
+[Watch the narrated walkthrough (2:53)](https://youtu.be/LHh-q_YKr7Q). The following is a suggested three-minute script for a live presentation.
 
 | Time | Phone action and narration |
 | --- | --- |

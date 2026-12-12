@@ -26,7 +26,21 @@ The Android app sends no CoinGecko key. A successful `/health` reports `public` 
 
 ## Vercel
 
-Import the repository root with framework preset **Other** and Node 24. The [Web Standard function](https://vercel.com/docs/functions/runtimes/node-js) in [api/index.ts](../api/index.ts) and [rewrites](../vercel.json) serve `/health` and `/v1/*`. Define the secret in the project's production environment and redeploy. No app assets or Android SDK belong on this host.
+[The production companion](https://geckoscan-seeker.vercel.app/) and the v1.1.0 APK use the same origin. Vercel serves the checked-in [public directory](../public) with the **Other** framework preset. The three [rewrites](../vercel.json) send `/.well-known/assetlinks.json`, `/health` and `/v1/:path*` to [api/handler.mjs](../api/handler.mjs), built from [api/index.ts](../api/index.ts). The [output directory](https://vercel.com/docs/builds/configure-a-build#output-directory) limits static serving to the companion. No catch-all rewrite is needed.
+
+Use Node 24 and install the locked dependencies in `proxy/` and `tools/`. After changing shared logic, the handler, QR destinations or Android screenshots, run these checks from the repository root.
+
+```sh
+node tools/companion.mjs
+npm --prefix tools run check:companion
+npm --prefix proxy run typecheck
+npm --prefix proxy test
+node tools/secrets.mjs
+```
+
+The [generator](../tools/companion.mjs) produces separate server and browser modules. The browser shares mint validation, canonical tokens and number formatters with Android. The server calculates risk using [the Android engine](../shared/risk.ts). The generator also embeds local SVG codes for the release URL and the raw SKR mint and mirrors the Android captures. The page uses local Manrope and Space Grotesk fonts from the app, the app's viewfinder mark and token icons from CoinGecko. No third-party script or iframe is required.
+
+For a new project set up the two server values described below before deployment. For an existing project confirm the link with `npx vercel project inspect geckoscan-seeker`. A static update needs no environment changes. Deploy from the root with `npx vercel --prod --yes`, then [check the public routes and browser](TESTING.md#web-companion). On Windows use `npm.cmd` and `npx.cmd`.
 
 ## Render and Fly.io
 
@@ -45,6 +59,8 @@ docker run --rm -p 127.0.0.1:8787:8787 -e COINGECKO_PRO_API_KEY geckoscan-proxy
 Set the **public** Actions repository variable `EXPO_PUBLIC_PROXY_URL` to the HTTPS origin with no path, query string or credentials. The next build uses it as the default. For a previously installed APK, use **Data source → Check & save**. Users can explicitly return to the built-in public feed if their proxy is offline.
 
 ## Android wallet identity
+
+For [v1.1.0](https://github.com/webinstudio-plugins/geckoscan-seeker/releases/tag/v1.1.0), both public build origins are `https://geckoscan-seeker.vercel.app`. The [live statement](https://geckoscan-seeker.vercel.app/.well-known/assetlinks.json) matches the signing certificate for this release. The companion compares the response with the pinned public fingerprint in [verification.js](../public/verification.js). Update the pin, APK checksum, links, QR codes, screenshots and tests together when publishing a new release.
 
 The [MWA protocol](https://github.com/solana-mobile/mobile-wallet-adapter/blob/main/spec/spec.md#dapp-identity-verification) lets wallets check a website against the Android package and signing certificate. An unverified origin may trigger a warning or refusal in some wallets. This check is independent of the Ed25519 message proof. Never attribute a signing identity to a domain you do not control.
 

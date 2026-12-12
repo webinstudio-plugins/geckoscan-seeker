@@ -16,4 +16,6 @@ GeckoScan Seeker has no app account, analytics service, advertising SDK or remot
 
 **Server records.** The included proxy keeps short-lived market results, request counters and in-flight requests in memory. It excludes raw wallet history from the response cache. Network providers can receive IP addresses. A proxy operator may log request paths, including public addresses. Use a trusted HTTPS origin and review its hosting configuration before enabling it.
 
+**Web companion.** The [web scanner](https://geckoscan-seeker.vercel.app/) sends the requested public mint and market feed to the same origin. The current mint can appear in the page URL, browser history and shared links. The page reads the clipboard only when you press the paste button. It does not request wallet access, camera permissions, signatures or transfers. Recent fills show the side, USD size and time. Fonts, screenshots, QR codes and token icons load locally. Opening GitHub, YouTube or CoinGecko links takes you to their sites.
+
 **Public support.** Use [GitHub issues](https://github.com/webinstudio-plugins/geckoscan-seeker/issues) for reproducible app problems. Remove private information first. Never share wallet seeds, credentials, or private keys.

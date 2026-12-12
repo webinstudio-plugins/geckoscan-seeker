@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#090c0d">
+    <title>GeckoScan Seeker · Solana token risk scanner</title>
+    <meta name="description" content="Scan a Solana mint for liquidity, ownership, trading activity and token controls. See the risk score, then try GeckoScan on Android with Solana Mobile Wallet Adapter.">
+    <meta property="og:title" content="GeckoScan Seeker · Scan before you buy">
+    <meta property="og:description" content="Check any Solana mint with CoinGecko onchain data. Try the live scanner or install the signed Android app.">
+    <meta property="og:image" content="https://geckoscan-seeker.vercel.app/gecko.webp">
+    <link rel="icon" href="/mark.svg" type="image/svg+xml">
+    <link rel="preload" href="/fonts/space-bold.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/manrope-semibold.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/manrope-bold.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="modulepreload" href="/shared.js">
+    <link rel="modulepreload" href="/chart.js">
+    <link rel="modulepreload" href="/verification.js">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body id="scanner">
+    <a class="skip" href="#mint">Skip to token scanner</a>
+    <header class="topbar">
+      <div class="wrap bar">
+        <a class="brand" href="#scanner" aria-label="GeckoScan Seeker home">
+          <img width="38" height="38" src="/mark.svg" alt="">
+          GeckoScan <span>Seeker</span>
+        </a>
+        <nav id="nav" aria-label="Main">
+          <a href="#scanner" aria-current="location"><svg><use href="/icons.svg#scan"/></svg>Scanner</a>
+          <a href="#markets"><svg><use href="/icons.svg#markets"/></svg>Markets</a>
+          <a href="#android"><svg><use href="/icons.svg#phone"/></svg>Android app</a>
+        </nav>
+        <div class="actions">
+          <a class="demo" href="https://youtu.be/LHh-q_YKr7Q" target="_blank" rel="noopener noreferrer" aria-label="Watch demo on YouTube, 2 minutes 53 seconds">
+            <svg><use href="/icons.svg#play"/></svg><span>Watch demo</span>
+          </a>
+          <a class="primary download" href="https://github.com/webinstudio-plugins/geckoscan-seeker/releases/download/v1.1.0/geckoscan-seeker-release.apk">
+            <svg><use href="/icons.svg#download"/></svg>Download APK
+          </a>
+          <button class="icon menu" id="menu" aria-controls="nav" aria-expanded="false" aria-label="Toggle navigation"><svg><use href="/icons.svg#menu"/></svg></button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="wrap stage">
+          <div class="art" aria-hidden="true">
+            <img src="/gecko.webp" width="1921" height="819" fetchpriority="high" alt="">
+            <span class="reticle"></span>
+          </div>
+          <div class="intro">
+            <h1 id="hero-title">Scan before you <em>buy.</em></h1>
+            <p>Check liquidity, ownership and trading risk for any Solana token.</p>
+            <form id="search" role="search" novalidate>
+              <svg><use href="/icons.svg#search"/></svg>
+              <input id="mint" type="text" aria-label="Solana mint address" aria-describedby="mint-error"
+                placeholder="Paste a Solana mint address" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <button class="icon" id="paste" type="button" title="Paste from clipboard" aria-label="Paste from clipboard">
+                <svg><use href="/icons.svg#paste"/></svg>
+              </button>
+              <button class="primary" type="submit" aria-label="Scan token"><svg><use href="/icons.svg#scan"/></svg>Scan<span class="wide"> token</span></button>
+            </form>
+            <p id="mint-error" role="alert" hidden></p>
+            <div class="quick" role="group" aria-label="Quick scan">
+              <span>Quick scan</span>
+              <button data-symbol="SKR"><img src="/tokens/skr.jpg" alt="">SKR</button>
+              <button data-symbol="SOL"><img src="/tokens/sol.jpg" alt="">SOL</button>
+              <button data-symbol="JUP"><img src="/tokens/jup.png" alt="">JUP</button>
+              <button data-symbol="BONK"><img src="/tokens/bonk.jpg" alt="">BONK</button>
+              <button data-symbol="WIF"><img src="/tokens/wif.jpg" alt="">WIF</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="wrap">
+        <div class="telemetry" role="group" aria-label="Service status">
+          <button class="status" data-verify id="pro-status">
+            <i class="light"></i><span>CoinGecko Pro Analyst API · <strong>CHECKING</strong></span>
+          </button>
+          <button class="status" data-verify id="links-status">
+            <svg><use href="/icons.svg#shield"/></svg><span>Android MWA AssetLinks · <strong>CHECKING</strong></span>
+          </button>
+          <a class="attribution" href="https://www.coingecko.com/en/api" rel="noopener noreferrer" target="_blank">
+            <img src="/coingecko.png" alt="" width="19" height="19">
+            <span>Powered by <b>CoinGecko API</b></span>
+            <svg><use href="/icons.svg#external"/></svg>
+          </a>
+        </div>
+
+        <noscript>JavaScript is required for live scans. You can still download the APK, open the demo and use the QR codes below.</noscript>
+        <div id="results" tabindex="-1">
+          <p class="sr-only" role="status" id="scan-announcement"></p>
+          <div id="scan-error" class="notice" role="alert" hidden>
+            <span></span><button class="secondary" id="retry">Retry scan</button>
+          </div>
+          <p class="notice" id="partial" hidden></p>
+          <div class="grid scanner-grid" id="report" aria-busy="true">
+            <article class="card price-card" aria-label="Token market data">
+              <div class="split identity">
+                <div class="token">
+                  <div id="token-img" class="avatar"></div>
+                  <div class="min">
+                    <div class="token-title"><h2 id="symbol">Scanning…</h2><span id="name"></span></div>
+                    <button class="text-btn" id="copy-mint" title="Copy mint address" disabled><span>Solana mainnet</span><svg><use href="/icons.svg#copy"/></svg></button>
+                  </div>
+                </div>
+                <div class="tools">
+                  <time id="as-of"></time>
+                  <a id="risk-jump" class="badge" href="#risk"><span>Risk</span><svg><use href="/icons.svg#down"/></svg></a>
+                  <button class="icon square" id="share" aria-label="Copy scan link" title="Copy scan link" disabled><svg><use href="/icons.svg#link"/></svg></button>
+                  <button class="icon square" id="refresh" aria-label="Refresh scan" title="Refresh scan" disabled><svg><use href="/icons.svg#refresh"/></svg></button>
+                </div>
+              </div>
+              <div class="split price-line">
+                <div class="price">
+                  <strong id="price">—</strong><span id="change" class="delta">—</span><span class="period">24h</span>
+                </div>
+                <div class="chart-controls">
+                  <span id="chart-source">1h OHLCV</span>
+                  <div class="segment" role="group" aria-label="Chart style">
+                    <button class="icon" data-mode="line" aria-label="Line chart" title="Line chart" aria-pressed="true"><svg><use href="/icons.svg#line"/></svg></button>
+                    <button class="icon" data-mode="candles" aria-label="Candlestick chart" title="Candlestick chart" aria-pressed="false"><svg><use href="/icons.svg#candles"/></svg></button>
+                  </div>
+                </div>
+              </div>
+              <div id="chart">
+                <div class="chart-loading">Fetching hourly prices…</div>
+              </div>
+              <div class="metrics">
+                <div><span><svg><use href="/icons.svg#liquidity"/></svg>Total DEX liquidity</span><strong id="liquidity">—</strong></div>
+                <div><span><svg><use href="/icons.svg#markets"/></svg>24h volume</span><strong id="volume">—</strong></div>
+                <div><span><svg><use href="/icons.svg#time"/></svg>Pool age</span><strong id="age">—</strong></div>
+                <div><span><svg><use href="/icons.svg#layers"/></svg>Reference pool</span><strong id="pair">—</strong></div>
+              </div>
+              <div class="mobile-source"><span id="mobile-pool"></span><time id="mobile-as-of"></time></div>
+            </article>
+
+            <article class="card risk-card" id="risk" aria-labelledby="risk-title">
+              <div class="split">
+                <h2 id="risk-title"><svg><use href="/icons.svg#risk"/></svg>Risk score</h2>
+                <span class="signal-count" id="observed">Checking signals</span>
+              </div>
+              <div class="gauge" id="gauge">
+                <svg class="dial" viewBox="0 0 290 180" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="scale">
+                      <stop stop-color="#5ee8a7"/>
+                      <stop offset=".13" stop-color="#baf765"/>
+                      <stop offset=".28" stop-color="#f9da62"/>
+                      <stop offset=".56" stop-color="#ffa95b"/>
+                      <stop offset=".77" stop-color="#ff785c"/>
+                      <stop offset="1" stop-color="#ff6879"/>
+                    </linearGradient>
+                  </defs>
+                  <g id="ticks"></g>
+                  <g id="needle" visibility="hidden">
+                    <path d="M145 4v22" stroke="#101514" stroke-width="10" stroke-linecap="round"/>
+                    <path d="M145 4v22" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+                  </g>
+                  <text x="30" y="175">0</text>
+                  <text x="260" y="175">100</text>
+                </svg>
+                <div class="reading">
+                  <div><strong id="score">—</strong><span> / 100</span></div>
+                  <span id="level" class="badge">Checking</span>
+                </div>
+              </div>
+              <dl class="key-data">
+                <div><dt>Top 10 holders</dt><dd id="holders">—</dd></div>
+                <div><dt>Mint authority</dt><dd id="mint-state">—</dd></div>
+                <div><dt>Freeze authority</dt><dd id="freeze-state">—</dd></div>
+              </dl>
+              <details id="breakdown">
+                <summary>View risk breakdown <svg><use href="/icons.svg#down"/></svg></summary>
+                <div id="signals"></div>
+                <p id="ownership"></p>
+                <p>Higher scores indicate greater trading risk. Missing inputs add uncertainty. The score is capped at 100 and cannot establish safety.</p>
+              </details>
+            </article>
+          </div>
+        </div>
+        <div class="grid lower-grid">
+          <section class="card markets-card" id="markets" aria-labelledby="markets-title">
+            <div class="split">
+              <h2 id="markets-title"><svg><use href="/icons.svg#trend"/></svg>Solana markets</h2>
+              <div class="tools">
+                <time id="market-time"></time>
+                <button class="icon square" id="market-refresh" title="Refresh market feed" aria-label="Refresh market feed"><svg><use href="/icons.svg#refresh"/></svg></button>
+              </div>
+            </div>
+            <div class="tabs" role="tablist" aria-label="Solana markets">
+              <button role="tab" id="trending" aria-selected="true" aria-controls="feed">Trending Pools</button>
+              <button role="tab" id="new" aria-selected="false" aria-controls="feed" tabindex="-1">New Pools</button>
+              <button role="tab" id="rwa" aria-selected="false" aria-controls="feed" tabindex="-1">Solana RWA</button>
+            </div>
+            <div id="feed" role="tabpanel" aria-labelledby="trending" aria-busy="true">
+              <div class="market-row columns" aria-hidden="true">
+                <span>Token</span><span>Price</span><span>24h</span><span>Liquidity</span><span id="market-last">24h volume</span><span></span>
+              </div>
+              <div id="rows"></div>
+              <p id="feed-state" role="status">Loading pools…</p>
+              <button id="more" class="secondary" hidden></button>
+            </div>
+          </section>
+          <section class="card trades-card" aria-labelledby="trades-title">
+            <div class="split">
+              <h2 id="trades-title"><svg><use href="/icons.svg#pulse"/></svg>Recent trades</h2>
+              <span id="trade-symbol" class="badge"></span>
+            </div>
+            <div id="flow" hidden>
+              <div class="split"><span class="positive" id="buys"></span><span class="negative" id="sells"></span></div>
+              <div class="balance"><span></span></div>
+            </div>
+            <div class="trade-row columns"><span>Side</span><span>Size (USD)</span><span>Time (UTC)</span></div>
+            <div id="fills"></div>
+            <p id="flow-note"></p>
+          </section>
+        </div>
+
+        <section class="android" id="android" aria-labelledby="android-title">
+          <div class="split section-title">
+            <h2 id="android-title">GeckoScan on Android<span>.</span></h2>
+            <a class="build" href="https://github.com/webinstudio-plugins/geckoscan-seeker/actions/runs/48933763962" target="_blank" rel="noopener noreferrer">
+              <svg><use href="/icons.svg#check"/></svg>GitHub Actions · Android 15 passed <svg><use href="/icons.svg#external"/></svg>
+            </a>
+          </div>
+          <div class="card install">
+            <div class="release">
+              <h3>Try the signed v1.1.0 release</h3>
+              <p>Install on Seeker or another ARM64 Android phone. Open Scan, point the camera at the SKR code and compare the results. You can set an alert without connecting a wallet.</p>
+              <div class="row-actions">
+                <a class="primary" href="https://github.com/webinstudio-plugins/geckoscan-seeker/releases/download/v1.1.0/geckoscan-seeker-release.apk">
+                  <svg><use href="/icons.svg#download"/></svg>Download release APK
+                </a>
+                <a class="secondary" href="https://youtu.be/LHh-q_YKr7Q" target="_blank" rel="noopener noreferrer">
+                  <svg><use href="/icons.svg#play"/></svg>Narrated demo · 2:53
+                </a>
+              </div>
+              <button class="hash" id="hash" title="Copy APK file SHA-256">
+                <span class="sr-only">Copy</span>
+                <span>APK SHA-256</span>
+                <code>ee148ae33e96599156cac534feb6452466cf1937add6407c9dfd00c6096afef0</code>
+                <svg><use href="/icons.svg#copy"/></svg>
+              </button>
+              <button data-verify class="verify-btn">
+                <svg><use href="/icons.svg#shield"/></svg>Test MWA AssetLinks &amp; Pro Health <svg><use href="/icons.svg#arrow"/></svg>
+              </button>
+            </div>
+            <div class="qr-pair">
+              <figure>
+                <a class="qr" id="apk-qr" href="https://github.com/webinstudio-plugins/geckoscan-seeker/releases/download/v1.1.0/geckoscan-seeker-release.apk" aria-label="QR code to download the signed APK">
+                  <!-- qr:apk --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 53 53" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h53v53H0z"/><path stroke="#000000" d="M4 4.5h7m2 0h2m3 0h1m1 0h1m2 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h1m1 0h2m2 0h1m1 0h7M4 5.5h1m5 0h1m3 0h1m1 0h3m2 0h1m3 0h4m1 0h1m1 0h1m4 0h1m1 0h1m2 0h1m5 0h1M4 6.5h1m1 0h3m1 0h1m1 0h1m1 0h2m1 0h1m5 0h3m3 0h4m1 0h1m1 0h2m1 0h1m2 0h1m1 0h3m1 0h1M4 7.5h1m1 0h3m1 0h1m1 0h1m1 0h1m3 0h3m1 0h1m1 0h4m2 0h1m2 0h1m1 0h1m3 0h2m1 0h1m1 0h3m1 0h1M4 8.5h1m1 0h3m1 0h1m1 0h3m1 0h2m1 0h1m3 0h8m1 0h3m1 0h1m1 0h3m1 0h1m1 0h3m1 0h1M4 9.5h1m5 0h1m1 0h1m3 0h2m4 0h1m1 0h1m3 0h1m2 0h1m3 0h3m4 0h1m5 0h1M4 10.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M12 11.5h4m1 0h1m1 0h4m1 0h1m3 0h2m2 0h1m1 0h3m2 0h1M4 12.5h1m1 0h5m2 0h1m1 0h1m6 0h1m1 0h7m2 0h2m3 0h1m3 0h5M4 13.5h1m1 0h1m1 0h2m1 0h1m1 0h2m2 0h3m1 0h3m2 0h1m1 0h2m2 0h1m1 0h1m1 0h1m2 0h2m3 0h1m1 0h3M5 14.5h1m1 0h1m1 0h4m1 0h2m1 0h1m2 0h1m5 0h2m2 0h1m1 0h1m2 0h1m1 0h2m1 0h4m2 0h2M9 15.5h1m3 0h1m1 0h1m1 0h2m2 0h4m4 0h1m4 0h3m2 0h1m2 0h5M4 16.5h5m1 0h1m1 0h6m1 0h4m1 0h1m1 0h2m1 0h1m1 0h1m1 0h3m2 0h1m2 0h1m1 0h1m4 0h1M7 17.5h1m3 0h1m3 0h1m1 0h1m2 0h1m2 0h3m3 0h1m3 0h4m2 0h3m1 0h4m1 0h1M4 18.5h1m3 0h1m1 0h1m1 0h3m1 0h4m1 0h2m1 0h1m2 0h2m1 0h2m1 0h1m1 0h5m2 0h2m1 0h3M6 19.5h1m1 0h1m2 0h4m1 0h3m1 0h4m1 0h1m1 0h1m1 0h1m1 0h3m2 0h1m1 0h2m1 0h7M4 20.5h2m1 0h6m1 0h1m4 0h5m5 0h3m3 0h1m2 0h1m2 0h2m2 0h1m1 0h1M4 21.5h2m3 0h1m1 0h3m1 0h1m2 0h1m6 0h1m1 0h1m1 0h1m1 0h1m1 0h3m3 0h3m1 0h1m1 0h2m1 0h1M7 22.5h1m2 0h2m1 0h2m3 0h2m1 0h1m2 0h1m1 0h3m1 0h2m3 0h1m1 0h3m1 0h2m2 0h3M4 23.5h1m3 0h1m3 0h1m1 0h1m4 0h5m3 0h2m3 0h1m1 0h1m1 0h1m2 0h1m1 0h8M5 24.5h1m1 0h10m1 0h12m3 0h1m6 0h5M5 25.5h4m3 0h1m2 0h2m1 0h2m1 0h1m2 0h1m3 0h1m4 0h3m3 0h2m3 0h5M4 26.5h1m1 0h3m1 0h1m1 0h1m2 0h2m2 0h1m1 0h1m1 0h2m1 0h1m1 0h2m2 0h1m2 0h1m1 0h4m1 0h1m1 0h1m1 0h2M7 27.5h2m3 0h1m1 0h1m3 0h1m1 0h1m3 0h1m3 0h2m1 0h3m1 0h4m1 0h1m3 0h4M6 28.5h8m1 0h1m1 0h3m1 0h1m2 0h6m1 0h1m3 0h1m3 0h7m1 0h2M5 29.5h1m1 0h1m1 0h1m1 0h3m2 0h2m2 0h1m1 0h3m1 0h4m4 0h3m4 0h1m3 0h1m2 0h1M4 30.5h1m2 0h1m2 0h3m1 0h2m1 0h1m1 0h2m1 0h1m1 0h1m1 0h1m3 0h1m1 0h2m1 0h2m1 0h1m1 0h2m2 0h1m1 0h2M4 31.5h3m1 0h2m6 0h1m1 0h1m1 0h3m1 0h1m1 0h4m1 0h1m2 0h1m1 0h1m2 0h1m1 0h2m2 0h3M4 32.5h1m4 0h2m3 0h4m2 0h3m1 0h1m2 0h3m2 0h1m1 0h2m4 0h1m1 0h1m1 0h2m1 0h2M4 33.5h1m1 0h1m4 0h4m2 0h1m1 0h4m3 0h1m2 0h1m1 0h6m2 0h1m2 0h1m3 0h1m1 0h1M4 34.5h2m1 0h1m1 0h5m2 0h1m1 0h5m1 0h2m1 0h2m1 0h1m1 0h1m3 0h5m2 0h1m1 0h1m1 0h1M4 35.5h2m5 0h4m1 0h1m1 0h1m1 0h2m4 0h1m1 0h2m2 0h1m1 0h4m1 0h2m1 0h2m2 0h3M5 36.5h8m6 0h3m5 0h3m1 0h1m1 0h1m1 0h1m5 0h2m1 0h1M5 37.5h3m6 0h1m4 0h3m1 0h4m1 0h2m1 0h4m4 0h2m1 0h1m4 0h2M8 38.5h1m1 0h2m1 0h2m1 0h1m2 0h3m2 0h1m1 0h1m3 0h1m1 0h1m3 0h3m1 0h2m3 0h1m1 0h1M5 39.5h4m4 0h2m1 0h4m3 0h1m1 0h8m1 0h1m1 0h2m1 0h4m2 0h3M4 40.5h1m2 0h2m1 0h1m1 0h1m2 0h1m3 0h4m1 0h5m1 0h2m1 0h3m4 0h5M12 41.5h2m3 0h2m1 0h1m1 0h1m1 0h1m3 0h9m2 0h2m3 0h3m1 0h1M4 42.5h7m5 0h4m1 0h4m1 0h1m1 0h1m3 0h1m5 0h3m1 0h1m1 0h1m1 0h1M4 43.5h1m5 0h1m1 0h2m1 0h4m3 0h3m3 0h1m2 0h2m1 0h1m1 0h1m2 0h2m3 0h5M4 44.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h2m2 0h3m1 0h5m1 0h1m2 0h2m2 0h1m1 0h7m1 0h2M4 45.5h1m1 0h3m1 0h1m1 0h1m2 0h1m1 0h4m3 0h1m1 0h2m1 0h1m2 0h1m1 0h1m6 0h1m1 0h4m1 0h1M4 46.5h1m1 0h3m1 0h1m1 0h1m1 0h2m2 0h1m2 0h1m3 0h1m2 0h1m1 0h1m1 0h1m2 0h1m1 0h6m2 0h3M4 47.5h1m5 0h1m2 0h2m1 0h1m1 0h1m1 0h1m1 0h3m5 0h2m4 0h2m3 0h1m2 0h3M4 48.5h7m1 0h2m1 0h2m1 0h1m2 0h1m1 0h1m1 0h1m1 0h5m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m1 0h1m2 0h1"/></svg><!-- /qr:apk -->
+                </a>
+                <figcaption>Download APK</figcaption>
+              </figure>
+              <figure>
+                <button class="qr" id="skr-qr" aria-label="SKR mint QR code, click to copy mint">
+                  <!-- qr:skr --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41 41" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h41v41H0z"/><path stroke="#000000" d="M4 4.5h7m1 0h1m1 0h1m1 0h5m6 0h1m2 0h7M4 5.5h1m5 0h1m2 0h2m1 0h3m1 0h1m1 0h3m3 0h1m1 0h1m5 0h1M4 6.5h1m1 0h3m1 0h1m2 0h2m1 0h1m1 0h2m1 0h5m2 0h1m1 0h1m1 0h3m1 0h1M4 7.5h1m1 0h3m1 0h1m1 0h3m1 0h1m2 0h3m3 0h2m3 0h1m1 0h3m1 0h1M4 8.5h1m1 0h3m1 0h1m1 0h1m2 0h1m4 0h1m2 0h1m2 0h1m3 0h1m1 0h3m1 0h1M4 9.5h1m5 0h1m1 0h2m1 0h5m4 0h1m1 0h3m1 0h1m5 0h1M4 10.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M12 11.5h1m1 0h1m1 0h1m1 0h1m2 0h6m1 0h1M4 12.5h1m3 0h1m1 0h3m1 0h2m2 0h2m4 0h10m2 0h1M4 13.5h6m4 0h2m3 0h3m3 0h1m1 0h1m1 0h3m4 0h1M6 14.5h6m1 0h3m1 0h3m2 0h1m4 0h3m1 0h1m2 0h2M4 15.5h1m1 0h4m2 0h2m1 0h1m1 0h1m6 0h1m1 0h1m1 0h3m1 0h1m3 0h1M5 16.5h1m4 0h4m1 0h3m2 0h1m2 0h1m2 0h3m1 0h1m2 0h4M4 17.5h1m6 0h5m2 0h1m3 0h4m2 0h1m1 0h2m2 0h3M4 18.5h1m1 0h1m3 0h1m2 0h2m1 0h1m2 0h1m4 0h6m1 0h2m2 0h1M4 19.5h1m2 0h1m1 0h1m3 0h1m5 0h3m3 0h1m3 0h4m2 0h2M4 20.5h1m1 0h6m2 0h3m3 0h1m2 0h1m2 0h1m1 0h1m1 0h4m1 0h2M5 21.5h2m2 0h1m1 0h1m1 0h2m1 0h1m3 0h1m1 0h2m2 0h2m1 0h1m4 0h1M10 22.5h1m1 0h4m3 0h3m3 0h4m1 0h1m2 0h2M6 23.5h2m1 0h1m4 0h1m2 0h3m1 0h3m1 0h1m2 0h1m1 0h1m5 0h1M4 24.5h1m2 0h2m1 0h1m1 0h3m1 0h2m1 0h1m2 0h3m5 0h2m3 0h1M4 25.5h1m3 0h2m1 0h1m1 0h1m1 0h1m2 0h1m1 0h1m2 0h1m2 0h4m1 0h1m4 0h1M7 26.5h1m1 0h2m5 0h3m1 0h4m1 0h1m1 0h3m1 0h1m3 0h1M7 27.5h1m1 0h1m1 0h1m9 0h1m1 0h4m1 0h1m1 0h1m2 0h1m1 0h2M4 28.5h7m3 0h3m1 0h2m4 0h2m2 0h6m1 0h1M12 29.5h1m3 0h3m1 0h2m3 0h2m1 0h1m3 0h1m1 0h2M4 30.5h7m1 0h1m1 0h2m3 0h1m2 0h1m4 0h2m1 0h1m1 0h4M4 31.5h1m5 0h1m5 0h1m1 0h3m2 0h1m2 0h1m1 0h1m3 0h1M4 32.5h1m1 0h3m1 0h1m1 0h2m3 0h1m2 0h1m2 0h1m2 0h1m1 0h6m2 0h1M4 33.5h1m1 0h3m1 0h1m3 0h1m2 0h1m4 0h3m2 0h1m1 0h2m1 0h1m1 0h2M4 34.5h1m1 0h3m1 0h1m2 0h1m2 0h2m1 0h1m1 0h1m2 0h1m1 0h1m2 0h2m1 0h3M4 35.5h1m5 0h1m3 0h1m1 0h1m1 0h4m3 0h1m4 0h2M4 36.5h7m1 0h4m1 0h1m2 0h2m1 0h2m1 0h6m2 0h1m1 0h1"/></svg><!-- /qr:skr -->
+                </button>
+                <figcaption>Scan SKR in the app</figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <div class="split gallery-title">
+            <h3>Android 15 emulator</h3>
+            <a href="https://github.com/webinstudio-plugins/geckoscan-seeker/actions/runs/48933763962" target="_blank" rel="noopener noreferrer">Run 48933763962 <svg><use href="/icons.svg#external"/></svg></a>
+          </div>
+          <div class="gallery">
+            <button>
+              <img src="/screenshots/android-scan.png" loading="lazy" fetchpriority="low" decoding="async" width="864" height="1920" alt="Scanner with a QR camera, paste field and five quick scans">
+              <span>Scan a mint<svg><use href="/icons.svg#expand"/></svg></span>
+            </button>
+            <button>
+              <img src="/screenshots/android-report.png" loading="lazy" fetchpriority="low" decoding="async" width="864" height="1920" alt="Seeker token price and risk report powered by CoinGecko Pro">
+              <span>Review risk<svg><use href="/icons.svg#expand"/></svg></span>
+            </button>
+            <button>
+              <img src="/screenshots/android-alerts.png" loading="lazy" fetchpriority="low" decoding="async" width="864" height="1920" alt="Android liquidity notification and the matching SKR alert">
+              <span>Set an alert<svg><use href="/icons.svg#expand"/></svg></span>
+            </button>
+            <button>
+              <img src="/screenshots/android-wallet.png" loading="lazy" fetchpriority="low" decoding="async" width="864" height="1920" alt="Devnet wallet with a verified message signature">
+              <span>Verify a signature<svg><use href="/icons.svg#expand"/></svg></span>
+            </button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="wrap">
+      <div><img width="25" height="25" src="/mark.svg" alt=""> GeckoScan Seeker</div>
+      <a href="https://www.coingecko.com/en/api" rel="noopener noreferrer" target="_blank">Powered by CoinGecko API <svg><use href="/icons.svg#external"/></svg></a>
+      <a href="https://github.com/webinstudio-plugins/geckoscan-seeker" rel="noopener noreferrer" target="_blank">GitHub <svg><use href="/icons.svg#external"/></svg></a>
+      <a href="#scanner">Back to top <svg><use href="/icons.svg#up"/></svg></a>
+    </footer>
+
+    <dialog id="verifier" aria-labelledby="verify-title">
+      <div class="split">
+        <h2 id="verify-title">Live verification</h2>
+        <button class="icon square" data-close aria-label="Close verification"><svg><use href="/icons.svg#close"/></svg></button>
+      </div>
+      <p>Asset Links checks the Android package and signing certificate. The APK file has its own checksum.</p>
+      <div class="split">
+        <a href="/.well-known/assetlinks.json" target="_blank" rel="noopener noreferrer">/.well-known/assetlinks.json <svg><use href="/icons.svg#external"/></svg></a>
+        <span id="links-result"></span>
+      </div>
+      <pre id="links-json"></pre>
+      <div class="split">
+        <a href="/health" target="_blank" rel="noopener noreferrer">/health <svg><use href="/icons.svg#external"/></svg></a>
+        <span id="pro-result"></span>
+      </div>
+      <pre id="pro-json"></pre>
+      <p id="check-time" role="status"></p>
+      <button id="recheck" class="primary"><svg><use href="/icons.svg#refresh"/></svg>Run checks again</button>
+      <a class="docs-link" href="https://github.com/webinstudio-plugins/geckoscan-seeker/releases/download/v1.1.0/assetlinks.json" rel="noopener noreferrer" target="_blank">Download release Asset Links <svg><use href="/icons.svg#external"/></svg></a>
+      <p>GitHub release v1.1.0 shows version 1.0.0 in Android Settings. Use the APK SHA-256 in the Android section to identify your download.</p>
+    </dialog>
+
+    <dialog id="lightbox" aria-label="Android screenshot viewer">
+      <div class="split">
+        <h2></h2>
+        <button class="icon square" data-close aria-label="Close screenshot"><svg><use href="/icons.svg#close"/></svg></button>
+      </div>
+      <img src="/screenshots/android-scan.png" loading="lazy" alt="Android scanner">
+      <div class="split">
+        <button id="previous" class="secondary">Previous</button>
+        <a id="original" target="_blank" rel="noopener noreferrer">Full size <svg><use href="/icons.svg#external"/></svg></a>
+        <button id="next" class="secondary">Next</button>
+      </div>
+    </dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>

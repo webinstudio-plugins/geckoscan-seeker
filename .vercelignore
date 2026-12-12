@@ -3,6 +3,12 @@ tools/
 reports/
 docs/
 .work/
+dist/
+*.apk
+*.aab
+*.pem
+*.key
+*.p12
 .env*
 **/.env*
 **/.dev.vars*

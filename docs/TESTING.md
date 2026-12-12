@@ -1,8 +1,38 @@
 # Android verification
 
+## v1.1.0 release evidence
+
+[Run 48933763962](https://github.com/webinstudio-plugins/geckoscan-seeker/actions/runs/48933763962) built [7114b13](https://github.com/webinstudio-plugins/geckoscan-seeker/tree/v1.1.0), installed the signed APK on an Android 15 emulator and passed the build, device and release jobs. The [README captures](../README.md#try-the-live-companion) come from its `android-proof` artifact. The [captured proof test](../app/test/captured-proof.test.ts) reconstructs the SKR-bound devnet message from `mint-proof.png` and verifies the Ed25519 signature with both Node and NaCl. The negative cases change the chain, nonce, time or mint.
+
+The [public APK](https://github.com/webinstudio-plugins/geckoscan-seeker/releases/download/v1.1.0/geckoscan-seeker-release.apk) is 81,729,798 bytes. The GitHub release tag is **v1.1.0**. Android Settings can display **1.0.0**, the versionName embedded in this binary. Identify this release by its file checksum and certificate. A previous build signed with another certificate must be uninstalled first, which deletes its local watches.
+
+| What to check | SHA-256 |
+| --- | --- |
+| [APK file](https://github.com/webinstudio-plugins/geckoscan-seeker/releases/download/v1.1.0/geckoscan-seeker-release.apk.sha256) | `ee148ae33e96599156cac534feb6452466cf1937add6407c9dfd00c6096afef0` |
+| [APK signing certificate](https://github.com/webinstudio-plugins/geckoscan-seeker/releases/download/v1.1.0/assetlinks.json) | `FB:CA:05:9B:C3:39:31:08:0B:19:1A:EF:64:4B:63:9A:25:0D:A7:A2:AB:3B:79:25:9A:07:9F:52:46:3E:20:48` |
+
+Run `Get-FileHash .\geckoscan-seeker-release.apk` in PowerShell or `sha256sum geckoscan-seeker-release.apk` on Linux. Use Android Build Tools' `apksigner verify --verbose --print-certs geckoscan-seeker-release.apk` for the signer. The [live statement](https://geckoscan-seeker.vercel.app/.well-known/assetlinks.json) must serve JSON over HTTPS without a redirect. Confirm the [Android target](https://developers.google.com/digital-asset-links/v1/statements) for `com.webinstudio.geckoscan`, the `delegate_permission/common.handle_all_urls` relation and the same certificate fingerprint. Wallet message verification is a separate check.
+
+## Web companion
+
+Open [the live companion](https://geckoscan-seeker.vercel.app/). Inspect SKR and compare [the scan JSON](https://geckoscan-seeker.vercel.app/v1/scan/SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3) with the price, risk contributions and trade sizes. Hover, tap or use arrow keys on the chart. The crosshair shows the UTC interval and exact OHLCV numbers. Click the status pills to check the actual health and Asset Links JSON. The [narrated demo](https://youtu.be/LHh-q_YKr7Q) covers the native flow.
+
+For the browser test use Python with Playwright, NumPy, OpenCV and Microsoft Edge installed. Run the following from the root. No local provider key is required. The production proxy allows 90 request units per client per minute and charges six for a scan. Space the two live suites a minute apart to avoid a 429 response.
+
+```powershell
+npm.cmd --prefix tools run check:companion
+$env:GECKOSCAN_TEST_PRODUCTION = '1'
+npm.cmd --prefix proxy run test:live
+Remove-Item Env:GECKOSCAN_TEST_PRODUCTION
+Start-Sleep -Seconds 60
+python tools/companion-smoke.py
+```
+
+The [browser check](../tools/companion-smoke.py) validates both QR payloads, release links, the chart, the score, the live verifier, all quick scans, one token per market feed and phone widths. It fails on console errors, HTTP errors or failed requests and saves screenshots under the ignored `reports/` directory.
+
 ## v1.0.0 release evidence
 
-The [release run](https://github.com/webinstudio-plugins/geckoscan-seeker/actions/runs/48914731490) built [commit 58231fd](https://github.com/webinstudio-plugins/geckoscan-seeker/tree/v1.0.0) and installed the signed APK on Android 15. Its four screenshots in the [README](../README.md) came from that run. The emulator opened Solana Mobile Fake Wallet and signed two one-time devnet messages. The second included the exact mainnet SKR mint read by the camera. The Android liquidity notification opened the SKR report. No transfer was requested.
+The [earlier release run](https://github.com/webinstudio-plugins/geckoscan-seeker/actions/runs/48914731490) built [commit 58231fd](https://github.com/webinstudio-plugins/geckoscan-seeker/tree/v1.0.0) and installed the signed APK on Android 15. Its four screenshots remain in the [tagged README](https://github.com/webinstudio-plugins/geckoscan-seeker/blob/v1.0.0/README.md). The emulator opened Solana Mobile Fake Wallet and signed two one-time devnet messages. The second included the exact mainnet SKR mint read by the camera. The Android liquidity notification opened the SKR report. No transfer was requested.
 
 An [extended run](https://github.com/webinstudio-plugins/geckoscan-seeker/actions/runs/48915896396) installed the same artifact on a fresh emulator. It opened the SKR report through the local proxy in public mode, received a local Android price alert, verified a mainnet message and showed the empty wallet's SKR and Genesis status. Both alert tests used conditions already met when created.
 
@@ -14,7 +44,7 @@ The [v1.0.0 APK](https://github.com/webinstudio-plugins/geckoscan-seeker/release
 df2c5ff39424e949dd3ce71780ce00336588f3aa4135a9f6cfbdc87c519bf6b0
 ```
 
-The APK's Android v2 signature was checked against its RSA certificate and the certificate digest in [assetlinks.json](https://github.com/webinstudio-plugins/geckoscan-seeker/releases/download/v1.0.0/assetlinks.json). The certificate authenticates the APK. It does not establish an association with github.com. See [wallet identity](DEPLOYMENT.md#android-wallet-identity) for production setup.
+The earlier APK's Android v2 signature was checked against its RSA certificate and the certificate digest in [its own assetlinks.json](https://github.com/webinstudio-plugins/geckoscan-seeker/releases/download/v1.0.0/assetlinks.json). See [wallet identity](DEPLOYMENT.md#android-wallet-identity) for the current production origin.
 
 With dependencies installed in `app/`, run `npm --prefix app test` from the current main branch. The [captured proof test](../app/test/captured-proof.test.ts) reconstructs the messages from the public Android proof screens. It verifies them separately with Node's Ed25519 verifier and the app's NaCl code, then checks that changing the network, mint, time or nonce breaks verification. The fixtures contain only public test data. No secret, wallet authorization token or RPC access is needed.
 
@@ -28,6 +58,7 @@ npm --prefix app run lint
 npm --prefix proxy run typecheck
 npm --prefix proxy test
 npm --prefix proxy run build
+npm --prefix tools run check:companion
 node tools/secrets.mjs
 cd app
 npx expo install --check

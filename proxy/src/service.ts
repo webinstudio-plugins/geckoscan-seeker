@@ -2,6 +2,7 @@ import { markets, pnl, quotes, scan } from '../../shared/market.ts'
 import { getJson, publicRead } from '../../shared/http.ts'
 import { attribution, attributionUrl, MarketError, type Feed, type Read, type Source } from '../../shared/model.ts'
 import { isMint } from '../../shared/tokens.ts'
+import { assess } from '../../shared/risk.ts'
 import { assetLinks } from './assetlinks.ts'
 
 type Item = { body: unknown; time: number; expires: number }
@@ -114,9 +115,10 @@ export function createService(config: Config = {}) {
       if (pathname === '/v1/quotes') {
         if (searchParams.size !== 1 || !searchParams.has('mints')) throw new MarketError(400, 'Supply mints once.')
         data = await quotes((searchParams.get('mints') ?? '').split(','), read)
-      } else if (parts.length === 4 && parts[1] === 'v1' && action === 'scan')
-        data = await scan(id, read, source, now())
-      else if (
+      } else if (parts.length === 4 && parts[1] === 'v1' && action === 'scan') {
+        const report = await scan(id, read, source, now())
+        data = { ...report, risk: assess(report, now()) }
+      } else if (
         parts.length === 4 &&
         parts[1] === 'v1' &&
         action === 'markets' &&

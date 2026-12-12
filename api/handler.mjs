@@ -91,20 +91,29 @@ function security(info, top) {
     largest: holders[0] ?? null
   };
 }
-function flowFor(mint, trades, pool, now) {
-  let buys = 0, sells = 0;
-  for (const trade of array(record(trades).data).slice(0, 100)) {
+function activityFor(mint, response, pool, now) {
+  const trades = [];
+  for (const trade of array(record(response).data).slice(0, 100)) {
     const t = attrs(trade);
     const at = Date.parse(clean(t.block_timestamp, ""));
     if (!Number.isFinite(at) || at < now - 36e5 || at > now + 6e4) continue;
-    if (t.to_token_address === mint) buys++;
-    else if (t.from_token_address === mint) sells++;
+    const side = t.to_token_address === mint ? "buy" : t.from_token_address === mint ? "sell" : null;
+    if (!side) continue;
+    const usd = num(t.volume_in_usd);
+    trades.push({ at, side, usd: usd !== null && usd >= 0 ? usd : null });
   }
-  if (buys + sells > 0) return { buys, sells, basis: "trades" };
+  if (trades.length) {
+    const buys = trades.filter((t) => t.side === "buy").length;
+    return {
+      flow: { buys, sells: trades.length - buys, basis: "trades" },
+      trades: trades.sort((a, b2) => b2.at - a.at).slice(0, 10)
+    };
+  }
   const hour = record(record(attrs(pool).transactions).h1);
   const b = num(hour.buys), s = num(hour.sells);
-  if (b === null || s === null) return null;
-  return related(pool, "base_token") === mint ? { buys: b, sells: s, basis: "hour" } : { buys: s, sells: b, basis: "hour" };
+  if (b === null || s === null) return { flow: null, trades };
+  const base = related(pool, "base_token") === mint;
+  return { flow: { buys: base ? b : s, sells: base ? s : b, basis: "hour" }, trades };
 }
 function candlesFor(data) {
   return array(details(data).ohlcv_list).filter(
@@ -211,7 +220,7 @@ async function scan(mint, read, source, now = Date.now()) {
     reference: null,
     pools,
     candles: candlesFor(ohlcv),
-    flow: flowFor(mint, trades, rawPools[0], now),
+    ...activityFor(mint, trades, rawPools[0], now),
     ...security(info, details(holderList)),
     partial: partial.sort()
   };
@@ -315,6 +324,62 @@ var publicRead = async (path) => {
   if (!path.startsWith("/onchain/")) throw new MarketError(400, "Unsupported market endpoint.");
   return getJson("https://api.geckoterminal.com/api/v2/" + path.slice(9), { Accept: "application/json" });
 };
+
+// shared/risk.ts
+function assess(input, now = Date.now()) {
+  const signals = [];
+  function add(name, points, reason, missing = false) {
+    signals.push({ name, points, reason, missing });
+  }
+  const liq = input.liquidity;
+  if (liq === null) add("Liquidity", 15, "Total DEX liquidity is unavailable.", true);
+  else if (liq < 1e4) add("Liquidity", 25, "Very little liquidity. Even a small sale can move the price.");
+  else if (liq < 5e4) add("Liquidity", 19, "Thin liquidity can make it hard to exit.");
+  else if (liq < 25e4) add("Liquidity", 10, "Larger trades may move this market.");
+  else add("Liquidity", 0, "Reported liquidity exceeds the thin-market cutoff.");
+  const days = input.createdAt === null ? null : (now - input.createdAt) / 864e5;
+  if (days === null || days < 0) add("Pool age", 8, "The top pool has no reliable creation date.", true);
+  else if (days < 1) add("Pool age", 15, "The top pool is less than a day old.");
+  else if (days < 7) add("Pool age", 10, "The top pool has less than a week of trading history.");
+  else if (days < 30) add("Pool age", 4, "The top pool opened within the past month.");
+  else add("Pool age", 0, "The top pool has traded for at least a month.");
+  const pct = input.top10;
+  if (pct === null) add("Ownership", 12, "Top holder concentration is unavailable.", true);
+  else if (pct >= 70) add("Ownership", 20, "Ten accounts hold at least 70% of the supply.");
+  else if (pct >= 50) add("Ownership", 15, "Ten accounts hold at least half the supply.");
+  else if (pct >= 25) add("Ownership", 7, "Ten accounts hold at least a quarter of the supply.");
+  else add("Ownership", 0, "The top ten hold under a quarter of supply.");
+  const mint = input.mintAuthority, freeze = input.freezeAuthority;
+  if (mint === null) add("Mint", 8, "Mint authority status is unknown.", true);
+  else add("Mint", mint ? 15 : 0, mint ? "The mint authority can create more tokens." : "Mint authority is disabled.");
+  if (freeze === null) add("Freeze", 8, "Freeze authority status is unknown.", true);
+  else
+    add(
+      "Freeze",
+      freeze ? 15 : 0,
+      freeze ? "The freeze authority can restrict transfers." : "Freeze authority is disabled."
+    );
+  const count = input.flow ? input.flow.buys + input.flow.sells : 0;
+  if (!input.flow || count < 5) add("Sell pressure", 5, "Too few recent trades to measure selling pressure.", true);
+  else {
+    const ratio = input.flow.sells / count;
+    add(
+      "Sell pressure",
+      ratio >= 0.75 ? 10 : ratio >= 0.6 ? 5 : 0,
+      ratio >= 0.6 ? "Sales account for most recent trades." : "Sales are below 60% of recent trades."
+    );
+  }
+  const observed = signals.filter((s) => !s.missing).length;
+  if (input.honeypot === true) add("Honeypot", 100, "The data provider flagged a potential honeypot.");
+  const score = observed < 2 && !input.honeypot ? null : Math.min(
+    100,
+    signals.reduce((n, s) => n + s.points, 0)
+  );
+  const level = score === null ? "Limited" : score >= 60 ? "High" : score >= 25 || observed < 6 ? "Caution" : "Lower";
+  const leading = [...signals].sort((a, b) => b.points - a.points).find((s) => s.points > 0);
+  const summary = score === null ? "Too little information for a score. Check the mint and pool." : leading?.reason ?? "No major flags in these checks. Losses are still possible.";
+  return { score, level, signals, observed, summary };
+}
 
 // proxy/src/assetlinks.ts
 function assetLinks(fingerprint) {
@@ -420,9 +485,10 @@ function createService(config = {}) {
       if (pathname === "/v1/quotes") {
         if (searchParams.size !== 1 || !searchParams.has("mints")) throw new MarketError(400, "Supply mints once.");
         data = await quotes((searchParams.get("mints") ?? "").split(","), read);
-      } else if (parts.length === 4 && parts[1] === "v1" && action === "scan")
-        data = await scan(id, read, source, now());
-      else if (parts.length === 4 && parts[1] === "v1" && action === "markets" && ["trending", "new", "featured", "rwa"].includes(id)) {
+      } else if (parts.length === 4 && parts[1] === "v1" && action === "scan") {
+        const report = await scan(id, read, source, now());
+        data = { ...report, risk: assess(report, now()) };
+      } else if (parts.length === 4 && parts[1] === "v1" && action === "markets" && ["trending", "new", "featured", "rwa"].includes(id)) {
         data = await markets(id, read, source);
       } else if (parts.length === 4 && parts[1] === "v1" && action === "pnl" && isMint(id)) {
         if (source !== "pro") throw new MarketError(503, "Wallet PnL needs a Pro proxy.");

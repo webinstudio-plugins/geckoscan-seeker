@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createService } from '../src/service.ts'
 import { SKR, SOL, USDC } from '../../shared/tokens.ts'
-import { flowFor, num, security, clean, imageUrl } from '../../shared/parse.ts'
+import { activityFor, num, security, clean, imageUrl } from '../../shared/parse.ts'
+import { assess } from '../../shared/risk.ts'
 import { scan } from '../../shared/market.ts'
 import type { Read } from '../../shared/model.ts'
 
@@ -124,8 +125,62 @@ test('uses the requested asset direction and excludes old trades', () => {
     },
   }
   const old = { attributes: { from_token_address: SKR, block_timestamp: new Date(now - 3600001).toISOString() } }
-  assert.deepEqual(flowFor(SKR, { data: [buy, old] }, pool, now), { buys: 1, sells: 0, basis: 'trades' })
-  assert.deepEqual(flowFor(SKR, null, pool, now), { buys: 4, sells: 7, basis: 'hour' })
+  assert.deepEqual(activityFor(SKR, { data: [buy, old] }, pool, now), {
+    flow: { buys: 1, sells: 0, basis: 'trades' },
+    trades: [{ side: 'buy', at: now, usd: null }],
+  })
+  assert.deepEqual(activityFor(SKR, null, pool, now), { flow: { buys: 4, sells: 7, basis: 'hour' }, trades: [] })
+})
+test('reports the Android risk assessment and bounded USD fills without leaking raw trades', async () => {
+  const now = Date.now()
+  const trades = Array.from({ length: 105 }, (_, i) => ({
+    attributes: {
+      from_token_address: SKR,
+      to_token_address: SOL,
+      kind: 'buy',
+      block_timestamp: new Date(now - 100_000 + 1000 * i).toISOString(),
+      volume_in_usd: String(i + 0.25),
+      tx_from_address: 'private wallet data',
+    },
+  }))
+  const paths: string[] = []
+  const handle = createService({
+    key: 'test-value',
+    now: () => now,
+    upstream: async (path) => {
+      paths.push(path)
+      if (path.includes('/token_price/')) return prices
+      if (path.includes('/pools?')) return { data: [pool] }
+      if (path.endsWith('/trades')) return { data: trades }
+      if (path.endsWith('/info')) return { data: { attributes: { is_honeypot: true } } }
+      return {}
+    },
+  })
+  const r = await handle(req('/v1/scan/' + SKR))
+  assert.equal(r.status, 200)
+  const raw = await r.text()
+  assert.doesNotMatch(raw, /private wallet data|tx_from_address/)
+  const { data } = JSON.parse(raw)
+  assert.equal(paths.length, 6)
+  assert.equal(data.trades.length, 10)
+  assert.deepEqual(data.trades[0], { side: 'sell', usd: 99.25, at: now - 1000 })
+  assert.deepEqual(data.flow, { buys: 0, sells: 100, basis: 'trades' })
+  assert.deepEqual(data.risk, assess(data, now))
+  assert.equal(data.risk.score, 100)
+})
+test('rejects unrelated, malformed and future trades and preserves USD zero', () => {
+  const now = Date.now()
+  const fill = (volume: unknown, t = now, mint = SKR) => ({
+    attributes: { to_token_address: mint, volume_in_usd: volume, block_timestamp: new Date(t).toISOString() },
+  })
+  const data = [fill(0), fill(-2), fill('NaN'), fill(50, now + 61000), fill(10, now, SOL), {}]
+  const report = activityFor(SKR, { data }, pool, now)
+  assert.deepEqual(
+    report.trades.map((trade) => trade.usd),
+    [0, null, null],
+  )
+  assert.equal(report.flow?.buys, 3)
+  assert.deepEqual(activityFor(SKR, null, null, now), { flow: null, trades: [] })
 })
 test('handles incomplete token information without inventing data', async () => {
   const read: Read = async (path) => {
@@ -141,6 +196,7 @@ test('handles incomplete token information without inventing data', async () => 
   assert.equal(result.top10, null)
   assert.equal(result.symbol, 'SKR')
   assert.deepEqual(result.partial, ['chart', 'holders', 'trades'])
+  assert.deepEqual(result.trades, [])
   assert.equal(result.flow?.sells, 7)
   assert.equal(imageUrl('http://user.tracking/abc'), null)
   assert.equal(clean('a\u0000b', ''), 'ab')

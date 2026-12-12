@@ -5,10 +5,19 @@ import { PublicKey } from '@solana/web3.js'
 import { SKR, SOL } from '../../shared/tokens'
 import { challenge, verifyProof } from '../src/wallet/proof'
 
-// Public, one-time messages transcribed from the v1.0.0 emulator proof screens.
+// Public, one-time messages transcribed from the Android emulator proof screens.
 // These disposable Fake Wallet accounts were used only to sign local checks.
 // Each run ID identifies an Android capture, not an onchain transaction.
 const captures = [
+  {
+    run: '48933763962',
+    account: 'J8C9orDbEJY5B9QDg2roo8ubQJChbk8ZMfatQu8jKkDe',
+    chain: 'devnet',
+    nonce: '4a22e55b-e42b-47f3-91b3-bbb42bbf6d7f',
+    mint: SKR,
+    issued: '2026-12-12T05:18:59.433Z',
+    signature: 'gxYAlLDvXIICQ2FSMILNjZCMgLIpkYyzs15Gd7lBMBjj4WWWfAD/DN7Ck/yzc9R/rDpWO1/GOI8soD/0jznVAA==',
+  },
   {
     run: '48914731490',
     account: '285DdotXYVHVsopjWoeDpsWevmiZifUNM1DtNihjJ4FZ',

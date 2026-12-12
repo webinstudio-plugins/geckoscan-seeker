@@ -31,8 +31,9 @@ function check(name, bytes, client = false) {
     throw new Error('Server-only configuration in ' + name)
   }
 }
+const clientPath = /^(app|shared|public)\//
 const files = git('ls-files', '--cached', '--others', '--exclude-standard', '-z').toString().split('\0').filter(Boolean)
-for (const f of files) check(f, readFileSync(cwd + f), f.startsWith('app/') || f.startsWith('shared/'))
+for (const f of files) check(f, readFileSync(cwd + f), clientPath.test(f))
 // CNG output is intentionally ignored by Git. Inspect the app-owned generated
 // native source too, without reading build caches or the template debug key.
 for (const pattern of [
@@ -52,7 +53,7 @@ if (revs.length) {
     const end = batch.indexOf(10, pos)
     const [id, kind, size] = batch.subarray(pos, end).toString().split(' ')
     const name = r.slice(id.length + 1)
-    if (kind === 'blob') check(name, batch.subarray(end + 1, end + 1 + Number(size)), /^(app|shared)\//.test(name))
+    if (kind === 'blob') check(name, batch.subarray(end + 1, end + 1 + Number(size)), clientPath.test(name))
     pos = end + Number(size) + 2
   }
 }
