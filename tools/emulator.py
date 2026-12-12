@@ -90,12 +90,14 @@ def find(pattern, seconds=30, approve=False, tap=False):
             if tap or wallet:
                 x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds", "")))
                 if wallet:
+                    if re.search(r"sign (and send )?transaction", last, re.I):
+                        raise AssertionError("Never approve a transaction in the UI test")
                     shot("mwa-" + str(time.monotonic_ns()))
                 adb("shell", "input", "tap", str((x1+x2)//2), str((y1+y2)//2))
                 time.sleep(.65)
             if match:
                 print("OK", pattern, flush=True)
-                return
+                return nodes
             break
         time.sleep(.25)
     print("Visible UI", last, flush=True)
@@ -105,9 +107,17 @@ def find(pattern, seconds=30, approve=False, tap=False):
 def check_alert():
     find("watch-token|^Watch$", tap=True)
     find("option-liquidity|DEX liquidity", tap=True)
-    find("watch-target|Target in USD", tap=True)
-    # A one-dollar floor set to "at or above" is intentionally already met.
-    adb("shell", "input", "text", "1")
+    nodes = find("watch-target|Target in USD", tap=True)
+    # Demonstrate delivery with an already-met rule based on the actual
+    # displayed liquidity. Round down to the next thousand dollars.
+    amounts = [
+        float(n.get("text")[1:].replace(",", "")) for n in nodes
+        if re.fullmatch(r"\$[0-9,]+(?:\.\d+)?", n.get("text", ""))
+    ]
+    if not amounts or amounts[0] < 1:
+        raise AssertionError("Missing live SKR liquidity")
+    target = max(1, int(amounts[0] * .95 / 1000) * 1000)
+    adb("shell", "input", "text", str(target))
     if re.search(r"m(InputShown|IsInputViewShown)=true", adb("shell", "dumpsys", "input_method")):
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(.6)
@@ -141,6 +151,58 @@ def scanner_tap(x, y):
     time.sleep(.8)
 
 
+def check_clipboard():
+    find("Copy SKRbvo", tap=True)
+    find("report-back|Back to scan", tap=True)
+    scanner_tap(708, 1150)
+    find("risk-card|Risk score", seconds=30)
+    find("Copy SKRbvo", seconds=10)
+    shot("clipboard")
+    print("Copied SKR from the report, pasted it back and verified the scan", flush=True)
+
+
+def check_mint_proof():
+    find("scan-proof|^Sign & verify", tap=True)
+    find("Proof verified", 55, approve=True)
+    shot("scan-signed")
+    find("Proof verified", tap=True)
+    find("Scanned Solana mainnet mint", 20)
+    shot("mint-proof")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(.8)
+
+
+def check_usb_proxy():
+    # The real keyless Node proxy runs on the CI host. A receipt is created
+    # only after a device request to /health has completed successfully.
+    receipt = OUT / "usb-ok.txt"
+    receipt.unlink(missing_ok=True)
+    launcher = """
+      import { server } from './proxy/src/server.ts'
+      import { writeFileSync } from 'node:fs'
+      const listener = server('')
+      listener.on('request', (req, res) => res.once('finish', () => {
+        if (req.url === '/health' && res.statusCode === 200)
+          writeFileSync('reports/android/usb-ok.txt', 'GET /health 200 via adb reverse')
+      }))
+      listener.listen(8787, '127.0.0.1')
+    """
+    host = subprocess.Popen(["node", "--input-type=module", "-e", launcher])
+    try:
+        adb("reverse", "tcp:8787", "tcp:8787")
+        find("^Data source|^settings", tap=True)
+        find("usb-proxy|Use local USB proxy", tap=True)
+        find("mint-field|Solana mint", 25)
+        if not receipt.exists():
+            raise AssertionError("The app did not reach the local Node service")
+        shot("usb-connected")
+        print(receipt.read_text(), flush=True)
+    finally:
+        adb("reverse", "--remove", "tcp:8787", check=False)
+        host.terminate()
+        host.wait(timeout=10)
+
+
 def main():
     if not os.environ.get("GITHUB_ACTIONS") or "1" not in {
         adb("shell", "getprop", "ro.kernel.qemu"), adb("shell", "getprop", "ro.boot.qemu"),
@@ -157,6 +219,7 @@ def main():
     adb("logcat", "-c")
     with record_demo():
         exercise_app()
+    check_usb_proxy()
 
 
 def exercise_app():
@@ -172,29 +235,24 @@ def exercise_app():
     find("wallet-proof|^Sign & verify", tap=True)
     find("Signature verified", 55, approve=True)
     shot("wallet-verified")
-    # Market data can be rate-limited for shared CI IPs. Keep the wallet gate
-    # independent and archive exactly what was shown in the app.
     find("tab-alerts|^Alerts$", tap=True)
     shot("alerts-empty")
     find("tab-markets|^Markets$", tap=True)
     time.sleep(6)
     shot("markets")
     find("tab-scan|^Scan$", tap=True)
-    try:
-        scanner_tap(430, 922)
-        shot("camera")
-        find("Checking Solana pools|report-symbol|risk-card|No Solana token|busy. Retry", seconds=22)
-        print("Camera decoded SKR image", flush=True)
-        find("risk-card|Risk score", seconds=36)
-        find("SKR", seconds=10)
-        shot("report")
-        adb("shell", "input", "swipe", "500", "1320", "500", "420", "450")
-        time.sleep(.7)
-        shot("liquidity")
-        check_alert()
-    except AssertionError as err:
-        shot("market-incomplete")
-        print(f"::warning::Live market inspection was incomplete. {err}. Review emulator captures.")
+    scanner_tap(430, 922)
+    shot("camera")
+    find("risk-card|Risk score", seconds=42)
+    find("Copy SKRbvo", seconds=10)
+    print("Camera decoded the SKR mint", flush=True)
+    shot("report")
+    adb("shell", "input", "swipe", "500", "1320", "500", "420", "450")
+    time.sleep(.7)
+    shot("liquidity")
+    check_alert()
+    check_clipboard()
+    check_mint_proof()
 
 
 if __name__ == "__main__":

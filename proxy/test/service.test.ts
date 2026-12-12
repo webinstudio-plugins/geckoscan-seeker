@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createService } from '../src/service.ts'
-import { SKR, SOL } from '../../shared/tokens.ts'
+import { SKR, SOL, USDC } from '../../shared/tokens.ts'
 import { flowFor, num, security, clean, imageUrl } from '../../shared/parse.ts'
 import { scan } from '../../shared/market.ts'
 import type { Read } from '../../shared/model.ts'
@@ -132,6 +132,31 @@ test('handles incomplete token information without inventing data', async () => 
   assert.equal(imageUrl('http://user.tracking/abc'), null)
   assert.equal(clean('a\u0000b', ''), 'ab')
   assert.equal(security({}, { holders: Array(10).fill({ percentage: '7.5' }) }).top10, 75)
+})
+test('prefers an active SOL/USDC pair to a dormant pool or a lookalike symbol', async () => {
+  const dormant = { ...pool, attributes: { ...pool.attributes, transactions: { h1: { buys: 0, sells: 0 } } } }
+  const lookalike = { ...pool, attributes: { ...pool.attributes, address: SKR, name: 'SOL / USDC' } }
+  const active = {
+    attributes: { ...pool.attributes, address: USDC, name: 'SOL / USDC' },
+    relationships: { ...pool.relationships, quote_token: { data: { id: 'solana_' + USDC } } },
+  }
+  const paths: string[] = []
+  const result = await scan(
+    SOL,
+    async (path) => {
+      paths.push(path)
+      if (path.includes('/pools?')) return { data: [dormant, lookalike, active] }
+      if (path.includes('/token_price/')) return prices
+      return {}
+    },
+    'public',
+  )
+  assert.deepEqual(
+    result.pools.map((p) => p.address),
+    [USDC, SKR, SOL],
+  )
+  assert.ok(paths.some((p) => p.endsWith('/pools/' + USDC + '/trades')))
+  assert.ok(paths.some((p) => p.includes('/pools/' + USDC + '/ohlcv/')))
 })
 test('sends the key only to the fixed origin and never reflects it', async (t) => {
   const original = global.fetch

@@ -95,7 +95,7 @@ The [proxy](proxy/src/service.ts) exposes a small set of GET routes. Fixed origi
 | Phone route | CoinGecko Pro data and purpose |
 | --- | --- |
 | `/v1/scan/{mint}` | [Token info](https://docs.coingecko.com/reference/token-info-contract-address), [top holders](https://docs.coingecko.com/reference/top-token-holders-token-address), top pools and onchain simple price. Shows supply concentration, authorities, reserves, largest account, volume and pool age. |
-| Same scan | Hourly OHLCV and recent trades from the highest-ranked pool. The direction follows the scanned mint even when it is the quote asset. The last hour uses up to 100 trades, with a labeled hourly pool-count fallback. |
+| Same scan | Hourly OHLCV and recent trades from a reference pool. Active pairs with canonical SOL or USDC come first, then other active pairs, then inactive pools. CoinGecko's ordering breaks ties. Trade direction follows the scanned mint even when it is the quote asset. The last hour uses up to 100 trades, with a labeled hourly pool-count fallback. |
 | `/v1/quotes?mints=…` | Onchain token prices, total reserves, volume and 24h changes for batches of up to 24 mints. Used by alerts and portfolio valuation. |
 | `/v1/markets/{feed}` | Solana trending pools, new pools, simple price references and [RWA markets](https://docs.coingecko.com/reference/rwas-markets). RWA references aggregate tokenized markets and can differ from exchange prices. |
 | `/v1/pnl/{wallet}` | Opt-in [wallet PnL](https://docs.coingecko.com/reference/wallet-pnl) for Solana realized and unrealized trade results. Manual estimates use current holdings and entry prices provided during the wallet session. |

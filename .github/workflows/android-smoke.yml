@@ -25,6 +25,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: geckoscan-seeker-release
@@ -38,7 +42,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           curl --fail --location --retry 3 'https://github.com/solana-mobile/mobile-wallet-adapter/releases/download/%40solana-mobile/wallet-standard-mobile%400.7.2/fakewallet-v1-debug.apk' -o fakewallet.apk
           echo 'fef985bb36a33b1952504b6be3c7c8b16acc61deeed6dcd151f9d72f5685d150  fakewallet.apk' | sha256sum -c -
-      - name: Install, open, authorize and verify an Ed25519 proof
+      - name: Verify the wallet, scan a QR, trigger an alert and test the USB proxy
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           RECORD_DEMO: ${{ inputs.record && '1' || '0' }}

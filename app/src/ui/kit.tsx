@@ -306,10 +306,14 @@ export function Token({ symbol, image, size = 44 }: { symbol: string; image?: st
 export function Address({ value, full = false }: { value: string; full?: boolean }) {
   const [copied, setCopied] = useState(false)
   async function copy() {
-    await Clipboard.setStringAsync(value)
-    setCopied(true)
-    toast('Address copied')
-    setTimeout(() => setCopied(false), 1700)
+    try {
+      await Clipboard.setStringAsync(value)
+      setCopied(true)
+      toast('Address copied')
+      setTimeout(() => setCopied(false), 1700)
+    } catch {
+      toast('Could not copy this address')
+    }
   }
   return (
     <Touch

@@ -12,7 +12,7 @@ import {
   security,
   toPool,
 } from './parse.ts'
-import { featured, isMint, stocks } from './tokens.ts'
+import { featured, isMint, SOL, stocks, USDC } from './tokens.ts'
 import { MarketError, type Feed, type Pnl, type Quote, type Read, type Row, type Scan, type Source } from './model.ts'
 
 const net = '/onchain/networks/solana'
@@ -45,6 +45,17 @@ export async function quotes(mints: string[], read: Read): Promise<Quote[]> {
   }))
 }
 
+// The first pool returned for a widely used quote token may be dormant.
+// Prefer recent activity and canonical counter-mints. Equal ranks retain
+// CoinGecko's original ordering, including when no recent activity is known.
+function referenceRank(pool: unknown, mint: string) {
+  const hour = record(record(attrs(pool).transactions).h1)
+  if ((num(hour.buys) ?? 0) + (num(hour.sells) ?? 0) <= 0) return 2
+  const base = related(pool, 'base_token')
+  const other = base === mint ? related(pool, 'quote_token') : base
+  return other === SOL || other === USDC ? 0 : 1
+}
+
 export async function scan(mint: string, read: Read, source: Source, now = Date.now()): Promise<Scan> {
   if (!isMint(mint)) throw new MarketError(400, 'Check the Solana mint address.')
   const token = net + '/tokens/' + mint
@@ -62,19 +73,21 @@ export async function scan(mint: string, read: Read, source: Source, now = Date.
   // GeckoTerminal's public quota is small. Its token endpoint can include both
   // the aggregate reserves and the top three pools in one response.
   const pro = source === 'pro'
+  const fullPools = pro || mint === SOL || mint === USDC
   const [priceList, metadata, poolList, holderList] = await Promise.all([
-    pro ? optional('price', quotes([mint], read)) : null,
+    fullPools ? optional('price', quotes([mint], read)) : null,
     optional('security', read(token + '/info', 120)),
-    optional('pools', read(token + (pro ? '/pools?' + include : '?include=top_pools'), pro ? 60 : 30)),
+    optional('pools', read(token + (fullPools ? '/pools?' + include : '?include=top_pools'), fullPools ? 60 : 30)),
     pro ? optional('holders', read(token + '/top_holders', 300)) : null,
   ])
   const info = details(metadata)
-  const tokenInfo = pro ? imageFor(mint, poolList) : details(poolList)
-  const rawPools = array(record(poolList)[pro ? 'data' : 'included']).filter(
-    (pool) => toPool(pool) && [related(pool, 'base_token'), related(pool, 'quote_token')].includes(mint),
-  )
+  const tokenInfo = fullPools ? imageFor(mint, poolList) : details(poolList)
+  const rawPools = array(record(poolList)[fullPools ? 'data' : 'included'])
+    .filter((pool) => toPool(pool) && [related(pool, 'base_token'), related(pool, 'quote_token')].includes(mint))
+    .sort((a, b) => referenceRank(a, mint) - referenceRank(b, mint))
   const base = related(rawPools[0], 'base_token') === mint
-  const quote = pro || base || !rawPools.length ? priceList?.[0] : (await optional('price', quotes([mint], read)))?.[0]
+  const quote =
+    fullPools || base || !rawPools.length ? priceList?.[0] : (await optional('price', quotes([mint], read)))?.[0]
   const pools = rawPools
     .map(toPool)
     .filter((p) => p !== null)

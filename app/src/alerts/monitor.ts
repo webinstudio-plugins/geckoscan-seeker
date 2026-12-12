@@ -103,7 +103,7 @@ export function checkRules() {
           identifier: event.id,
           content: {
             title,
-            body: 'Now ' + price(event.last) + ' · Tap to inspect\n' + attribution,
+            body: attribution + '\nNow ' + price(event.last) + ' · Tap to inspect',
             data: { mint: event.mint },
             sound: 'default',
           },

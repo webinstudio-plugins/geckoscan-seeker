@@ -96,7 +96,11 @@ export function Report({
               <T kind="small">24h</T>
             </View>
           </View>
-          <Chart candles={s.candles} />
+          {s.partial.includes('chart') ? (
+            <T kind="small">Hourly chart unavailable. Try refreshing in a minute.</T>
+          ) : (
+            <Chart candles={s.candles} />
+          )}
         </View>
         <Touch
           testID="risk-card"
