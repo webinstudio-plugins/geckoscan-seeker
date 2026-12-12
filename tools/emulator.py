@@ -1,5 +1,6 @@
 """End-to-end acceptance test. Runs only on a disposable Actions emulator."""
 from pathlib import Path
+from contextlib import contextmanager
 import os
 import re
 import subprocess
@@ -9,6 +10,7 @@ from xml.etree import ElementTree as ET
 APP = "com.webinstudio.geckoscan"
 OUT = Path("reports/android")
 OUT.mkdir(parents=True, exist_ok=True)
+RECORD = os.environ.get("RECORD_DEMO") == "1"
 
 
 def adb(*args, binary=False, check=True):
@@ -18,6 +20,31 @@ def adb(*args, binary=False, check=True):
 
 def shot(label):
     (OUT / f"{label}.png").write_bytes(adb("exec-out", "screencap", "-p", binary=True))
+
+
+@contextmanager
+def record_demo():
+    """Optional recording on the disposable emulator. No third-party recorder."""
+    if not RECORD:
+        yield
+        return
+    adb("shell", "settings", "put", "system", "show_touches", "1")
+    path = "/sdcard/geckoscan-demo.mp4"
+    recorder = subprocess.Popen([
+        "adb", "shell", "screenrecord", "--size", "864x1920",
+        "--bit-rate", "6000000", "--time-limit", "178", path,
+    ])
+    time.sleep(.9)
+    try:
+        yield
+    finally:
+        time.sleep(1)
+        if recorder.poll() is None:
+            pid = adb("shell", "pidof", "screenrecord", check=False)
+            if pid.isdigit():
+                adb("shell", "kill", "-2", pid, check=False)
+        recorder.wait(timeout=30)
+        adb("pull", path, str(OUT / "geckoscan-demo.mp4"), check=False)
 
 
 def tree():
@@ -102,6 +129,11 @@ def main():
     adb("shell", "pm", "grant", APP, "android.permission.POST_NOTIFICATIONS")
     adb("shell", "pm", "grant", APP, "android.permission.CAMERA")
     adb("logcat", "-c")
+    with record_demo():
+        exercise_app()
+
+
+def exercise_app():
     adb("shell", "am", "start", "-W", "-n", APP + "/.MainActivity")
     find("tab-wallet|^Wallet$", 55)
     time.sleep(2)

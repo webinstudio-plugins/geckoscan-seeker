@@ -28,6 +28,9 @@ const originFromBuild = () => normalizeOrigin(process.env.EXPO_PUBLIC_PROXY_URL 
 let selected: string | undefined
 const cache = new Map<string, Snapshot<unknown>>()
 const inflight = new Map<string, Promise<Snapshot<unknown>>>()
+// Reopening a guest report (including from an alert) should not spend a
+// second set of requests in the same public quota window.
+const scanTtl = (base: string) => (base ? 25_000 : 60_000)
 
 async function fetchProxy(origin: string, path: string): Promise<unknown> {
   const controller = new AbortController()
@@ -110,7 +113,7 @@ async function data<T>(path: string, guest: (() => Promise<T>) | null, ttl = 25_
 
 export async function readScan(mint: string) {
   if (!isMint(mint)) throw new Error('Invalid Solana mint.')
-  const result = await data<Scan>('/v1/scan/' + mint, () => scan(mint, publicRead, 'public'))
+  const result = await data<Scan>('/v1/scan/' + mint, () => scan(mint, publicRead, 'public'), scanTtl(await origin()))
   const s = result.data
   if (
     s.mint !== mint ||
@@ -132,8 +135,14 @@ export async function readQuotes(mints: string[]) {
   const addresses = [...new Set(mints)].sort()
   if (!addresses.length || addresses.length > 24 || !addresses.every(isMint)) throw new Error('Invalid watchlist.')
   if (addresses.length === 1) {
-    const fresh = cache.get((await origin()) + '/v1/scan/' + addresses[0]) as Snapshot<Scan> | undefined
-    if (fresh && Date.now() - fresh.asOf < 25_000 && fresh.data.price !== null && fresh.data.liquidity !== null) {
+    const base = await origin()
+    const fresh = cache.get(base + '/v1/scan/' + addresses[0]) as Snapshot<Scan> | undefined
+    if (
+      fresh &&
+      Date.now() - fresh.asOf < scanTtl(base) &&
+      fresh.data.price !== null &&
+      fresh.data.liquidity !== null
+    ) {
       const { mint, price, change, liquidity, volume } = fresh.data
       return { source: fresh.source, asOf: fresh.asOf, data: [{ mint, price, change, liquidity, volume }] }
     }

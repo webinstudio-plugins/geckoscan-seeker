@@ -7,6 +7,10 @@ on:
         description: Build run ID containing the geckoscan-seeker-release artifact
         type: string
         required: true
+      record:
+        description: Capture an Android screen recording for a local demo edit
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -36,6 +40,8 @@ jobs:
           echo 'fef985bb36a33b1952504b6be3c7c8b16acc61deeed6dcd151f9d72f5685d150  fakewallet.apk' | sha256sum -c -
       - name: Install, open, authorize and verify an Ed25519 proof
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          RECORD_DEMO: ${{ inputs.record && '1' || '0' }}
         with:
           api-level: 35
           arch: x86_64

@@ -10,7 +10,7 @@ Built for the [Superteam × CoinGecko Long Tail Seeker Mobile Apps track](https:
 
 1. Install the release APK on an ARM64 phone or x86_64 emulator. Install an MWA wallet such as Seed Vault Wallet, Phantom, Solflare or [Solana Mobile Fake Wallet](https://github.com/solana-mobile/mobile-wallet-adapter/releases) for testing.
 2. Select **Wallet → Devnet → Connect wallet**. Approve in the wallet, tap **Sign & verify**, then open the proof. This signs a one-time message. No funds are required.
-3. Select **Scan** and tap **SKR**, scan this QR on another screen, or paste the mint below. Tap the risk score to inspect the reasons, then **Sign & verify** to include the mint in a new proof.
+3. Select **Scan** and tap **SKR**, scan this QR on another screen, or paste the mint below. Drag across the hourly chart to feel each point and read its price and volume. Tap the risk score to inspect the reasons, then **Sign & verify** to include the mint in a new proof.
 4. Tap **Watch**. Choose a USD price or total DEX liquidity target. Tap the notification to return to that token. A swap always requires a separate review and wallet approval.
 
 <img src="docs/qr/skr.png" width="148" alt="Solana mint QR for SKR">

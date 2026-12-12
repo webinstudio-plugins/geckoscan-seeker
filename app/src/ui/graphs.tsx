@@ -1,8 +1,8 @@
 import { Animated, Easing, StyleSheet, View } from 'react-native'
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg'
-import { useEffect, useState } from 'react'
-import { c, font, styles, T } from './kit'
-import { price } from '../format'
+import { useEffect, useRef, useState } from 'react'
+import { c, font, styles, T, tap } from './kit'
+import { compact, price } from '../format'
 import type { Assessment } from '../../../shared/risk'
 
 export function Finder({ active = false }: { active?: boolean }) {
@@ -125,6 +125,9 @@ export function Finder({ active = false }: { active?: boolean }) {
 }
 
 export function Chart({ candles }: { candles: number[][] }) {
+  const width = useRef(0)
+  const lastPulse = useRef(0)
+  const [selection, select] = useState<number | null>(null)
   const usable = candles.filter((row) => row.length === 6 && row.every(Number.isFinite)).slice(-24)
   const values = usable.map((row) => row[4]!)
   if (values.length < 2) return <T kind="small">Not enough hourly candles to plot this pool yet.</T>
@@ -139,9 +142,35 @@ export function Chart({ candles }: { candles: number[][] }) {
   const first = new Date(usable[0]![0]! * 1000)
   const last = new Date(usable.at(-1)![0]! * 1000)
   const time = (d: Date) => d.getHours().toString().padStart(2, '0') + ':00'
+  const point = selection === null ? null : usable[selection]
+  function inspect(position: number) {
+    if (width.current <= 0 || !Number.isFinite(position)) return
+    const fraction = Math.max(0, Math.min(1, ((position * 320) / width.current - 6) / 308))
+    const index = Math.round(fraction * (values.length - 1))
+    if (index === selection) return
+    if (Date.now() - lastPulse.current >= 55) {
+      tap()
+      lastPulse.current = Date.now()
+    }
+    select(index)
+  }
   return (
-    <View accessible accessibilityLabel={'Hourly closes between ' + price(lo) + ' and ' + price(hi)} style={{ gap: 2 }}>
-      <Svg viewBox="0 0 320 110" width="100%" height={110} preserveAspectRatio="none">
+    <View
+      testID="hourly-chart"
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={'Hourly closes between ' + price(lo) + ' and ' + price(hi)}
+      style={{ gap: 2 }}
+      onLayout={(event) => {
+        width.current = event.nativeEvent.layout.width
+      }}
+      onStartShouldSetResponder={() => true}
+      onResponderGrant={(e) => inspect(e.nativeEvent.locationX)}
+      onResponderMove={(e) => inspect(e.nativeEvent.locationX)}
+      onResponderTerminate={() => select(null)}
+      onResponderRelease={() => select(null)}
+    >
+      <Svg pointerEvents="none" viewBox="0 0 320 110" width="100%" height={110} preserveAspectRatio="none">
         <Defs>
           <LinearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
             <Stop offset={0} stopColor={tint} stopOpacity={0.28} />
@@ -167,11 +196,19 @@ export function Chart({ candles }: { candles: number[][] }) {
             rx={1}
           />
         ))}
+        {selection !== null && point ? (
+          <G>
+            <Line x1={x(selection)} x2={x(selection)} y1={1} y2={109} stroke={c.text} strokeDasharray="3 4" />
+            <Circle cx={x(selection)} cy={y(point[4]!)} r={5} fill={c.bg} stroke={c.text} strokeWidth={2} />
+          </G>
+        ) : null}
       </Svg>
-      <View style={styles.split}>
-        <T kind="small">{time(first)}</T>
-        <T kind="small">Hourly close · volume</T>
-        <T kind="small">{time(last)}</T>
+      <View style={styles.split} pointerEvents="none">
+        <T kind="small">{time(point ? new Date(point[0]! * 1000) : first)}</T>
+        <T kind="small" color={point ? c.text : c.dim} numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1 }}>
+          {point ? price(point[4]!) + ' close' : 'Drag to inspect · 1h'}
+        </T>
+        <T kind="small">{point ? compact(point[5]!) + ' vol.' : time(last)}</T>
       </View>
     </View>
   )
