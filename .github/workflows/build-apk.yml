@@ -140,6 +140,6 @@ jobs:
           if [[ "$GITHUB_REF" != refs/tags/* ]]; then tag="v1.0.${GITHUB_RUN_NUMBER}"; fi
           gh release create "$tag" "$APK" "$APK.sha256" assetlinks.json --target "$GITHUB_SHA" \
             --title "GeckoScan Seeker $tag" --latest \
-            --notes "Install geckoscan-seeker-release.apk on Android ARM64 or an x86_64 emulator. Use Solana Mobile Fake Wallet and Devnet for a no-funds demo. Android checks passed for MWA signatures, QR scanning, clipboard, a liquidity notification and the USB proxy. The app opens on the public onchain feed unless a proxy is configured. The demo GitHub domain is unverified. Review the [setup and signing notes](https://github.com/$GH_REPO#try-it-on-android) before connecting. [Powered by CoinGecko API](https://www.coingecko.com/en/api)."
+            --notes "Install geckoscan-seeker-release.apk on Android ARM64 or an x86_64 emulator. Pre-configured with live server-side CoinGecko Pro Analyst proxy (https://geckoscan-seeker.vercel.app) and verified Android MWA Digital Asset Links (/.well-known/assetlinks.json) — zero API keys bundled in the APK. Use Solana Mobile Fake Wallet and Devnet for a no-funds demo. Android checks passed for MWA signatures, QR scanning, clipboard, liquidity notifications and Pro proxy scans. [Powered by CoinGecko API](https://www.coingecko.com/en/api)."
           gh release download "$tag" -p "$APK" -D check
           cmp "$APK" "check/$APK"

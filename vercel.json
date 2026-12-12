@@ -2,9 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "rewrites": [
-    { "source": "/.well-known/assetlinks.json", "destination": "/api" },
-    { "source": "/health", "destination": "/api" },
-    { "source": "/v1/:path*", "destination": "/api" }
+    { "source": "/.well-known/assetlinks.json", "destination": "/api/handler" },
+    { "source": "/health", "destination": "/api/handler" },
+    { "source": "/v1/:path*", "destination": "/api/handler" }
   ],
-  "functions": { "api/index.ts": { "maxDuration": 30 } }
+  "functions": { "api/handler.mjs": { "maxDuration": 30 } }
 }
