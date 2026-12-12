@@ -7,6 +7,7 @@
     "prebuild": "expo prebuild --platform android --clean --no-install",
     "test": "tsx --test test/*.test.ts",
     "check": "npm run typecheck && npm test",
+    "check:bundle": "expo export --platform android --max-workers 2 --source-maps --output-dir ../.work/android-audit && node ../tools/bundle.mjs",
     "lint": "eslint .",
     "format": "prettier --write src test App.tsx"
   },
@@ -64,6 +65,11 @@
     "typescript": "~6.0.3",
     "@types/node": "^24",
     "tsx": "^4.21.0"
+  },
+  "overrides": {
+    "jayson": {
+      "uuid": "11.1.1"
+    }
   },
   "private": true
 }

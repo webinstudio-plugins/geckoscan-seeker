@@ -16,10 +16,12 @@ npx expo install --check
 npx expo-doctor@latest
 npx expo config --type public
 npx expo prebuild --platform android --clean --no-install
-npx expo export --platform android --max-workers 2
+npm run check:bundle
 ```
 
 Prebuild replaces the generated Android directory. Make native changes in [the Expo plugin](../app/plugins/withAndroid.js). It configures wallet intent visibility, disables backups, permits loopback development and wires release signing into Gradle.
+
+The [bundle check](../tools/bundle.mjs) reads an Android Hermes source map in the ignored `.work/` directory. It verifies the native Solana libraries and Expo integrations and flags server modules or a WebView in the JavaScript dependency graph. Run `npm audit --omit=dev` in each package to review the current dependency tree. The app pins the UUID library used by Jayson to 11.1.1. The remaining moderate findings at release were in dependency chains through `minimatch`, `stream-json` and `css-what`. The check flags those packages if future changes pull them into the Android bundle. This inspection does not cover compiled native code or the developer environment.
 
 From the repository root, the following opt-in commands use a **server-only** environment. The live test starts and closes an ephemeral loopback listener. The PNG generator calls that same service, derives the score from live fields and stores only the two rendered images.
 

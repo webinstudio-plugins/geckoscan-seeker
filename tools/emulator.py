@@ -188,7 +188,7 @@ def exercise_app():
         find("risk-card|Risk score", seconds=36)
         find("SKR", seconds=10)
         shot("report")
-        adb("shell", "input", "swipe", "500", "1600", "500", "640", "450")
+        adb("shell", "input", "swipe", "500", "1320", "500", "420", "450")
         time.sleep(.7)
         shot("liquidity")
         check_alert()

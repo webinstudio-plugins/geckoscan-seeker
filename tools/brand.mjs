@@ -29,10 +29,12 @@ await QRCode.toFile(fileURLToPath(new URL('skr.png', qr)), 'SKRbvo6Gf7GondiT3BbT
   errorCorrectionLevel: 'H',
 })
 const cameraQR = await QRCode.toBuffer('SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3', {
-  width: 480, margin: 4, errorCorrectionLevel: 'H',
+  width: 270, margin: 4, errorCorrectionLevel: 'H',
 })
+// The API 35 emulator in portrait uses a left-biased crop of the landscape
+// imagefile sensor. Leave a quiet zone around the complete QR in that crop.
 const cameraSVG = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="720">
   <rect width="1280" height="720" fill="white"/>
-  <image x="400" y="120" width="480" height="480" xlink:href="data:image/png;base64,${cameraQR.toString('base64')}"/>
+  <image x="295" y="225" width="270" height="270" xlink:href="data:image/png;base64,${cameraQR.toString('base64')}"/>
 </svg>`
 writeFileSync(new URL('camera.png',qr),new Resvg(cameraSVG).render().asPng())
