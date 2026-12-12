@@ -1,5 +1,5 @@
 const { withAndroidManifest, withDangerousMod, withAppBuildGradle } = require('expo/config-plugins')
-const { mkdir, writeFile } = require('node:fs/promises')
+const { mkdir, writeFile, readFile, appendFile } = require('node:fs/promises')
 const path = require('node:path')
 
 module.exports = function withAndroid(config) {
@@ -21,6 +21,17 @@ module.exports = function withAndroid(config) {
   withDangerousMod(config, [
     'android',
     async (mod) => {
+      // WorkManager 2.9.x uses reflection. AGP 9's R8 full mode removes constructors
+      // unless the member itself is kept. See expo/expo#51337.
+      const proguard = path.join(mod.modRequest.platformProjectRoot, 'app/proguard-rules.pro')
+      if (!(await readFile(proguard, 'utf8')).includes('# GeckoScan WorkManager')) {
+        await appendFile(proguard, `
+# GeckoScan WorkManager
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class * extends androidx.work.InputMerger { <init>(); }
+-keep class * extends androidx.work.ListenableWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }
+`)
+      }
       const folder = path.join(mod.modRequest.platformProjectRoot, 'app/src/main/res/xml')
       await mkdir(folder, { recursive: true })
       await writeFile(
