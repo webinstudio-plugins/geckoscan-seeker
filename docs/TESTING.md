@@ -43,6 +43,8 @@ For a practice run use `gh workflow run build-apk.yml --ref main -f publish=fals
 
 To record an existing build without re-signing it, run `gh workflow run android-smoke.yml --ref main -f build_id=BUILD_RUN_ID -f record=true`. Use the ID of a trusted build from this repository. Download the separate `android-proof` artifact from the new run. It includes emulator captures and, when supported, an Android screen recording with touch indicators. The recording uses a throwaway Fake Wallet and the public data feed. Inspect the clip before sharing it.
 
+To run the longer acceptance check, use `gh workflow run android-smoke.yml --ref main -f build_id=BUILD_RUN_ID -f extended=true`. This installs the same signed APK on a new emulator. The test opens an SKR report through a real, keyless local proxy, sets a price rule, verifies an unfunded mainnet message and inspects the Seeker status. It leaves the app in the background for up to 24 minutes to observe a successful price request, then relaunches the process to check persistence and pause the rule. The test does not force a scheduled job or change the clock. WorkManager timing can vary.
+
 By default each build generates a new 3072-bit RSA identity inside its runner. An earlier test install with a different signer must be uninstalled before installing the next one. Uninstalling deletes watches. For repeatable store signing, supply private Actions secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_SIGNING_PASSWORD` before the first store build. Use a keystore with alias `geckoscan` and matching key and store passwords. Back up the identity securely outside Git and increment Android versionCode for updates.
 
 ## On a phone

@@ -11,6 +11,10 @@ on:
         description: Capture an Android screen recording for a local demo edit
         type: boolean
         default: false
+      extended:
+        description: Check price alerts, mainnet message and background polling instead of the release suite
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -20,7 +24,7 @@ env:
 jobs:
   android-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 23
+    timeout-minutes: 38
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,10 +46,11 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           curl --fail --location --retry 3 'https://github.com/solana-mobile/mobile-wallet-adapter/releases/download/%40solana-mobile/wallet-standard-mobile%400.7.2/fakewallet-v1-debug.apk' -o fakewallet.apk
           echo 'fef985bb36a33b1952504b6be3c7c8b16acc61deeed6dcd151f9d72f5685d150  fakewallet.apk' | sha256sum -c -
-      - name: Verify the wallet, scan a QR, trigger an alert and test the USB proxy
+      - name: Run the selected Android device checks
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           RECORD_DEMO: ${{ (inputs.record || startsWith(github.ref, 'refs/tags/v')) && '1' || '0' }}
+          EXTENDED_TEST: ${{ inputs.extended && '1' || '0' }}
         with:
           api-level: 35
           arch: x86_64

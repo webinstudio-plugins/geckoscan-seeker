@@ -11,6 +11,7 @@ APP = "com.webinstudio.geckoscan"
 OUT = Path("reports/android")
 OUT.mkdir(parents=True, exist_ok=True)
 RECORD = os.environ.get("RECORD_DEMO") == "1"
+EXTENDED = os.environ.get("EXTENDED_TEST") == "1"
 
 
 def adb(*args, binary=False, check=True):
@@ -172,6 +173,91 @@ def check_mint_proof():
     time.sleep(.8)
 
 
+def verify_price_and_mainnet():
+    """Exercise the real public proxy on a clean install. No transfers."""
+    find("quick-SKR|Scan SKR", tap=True)
+    find("risk-card|Risk score", 40)
+    find("Copy SKRbvo", 15)
+    assert (OUT / "scan-ok.txt").exists(), "Proxy did not return the SKR report"
+    shot("proxy-scan")
+    find("watch-token|^Watch$", tap=True)
+    find("option-price|^Price$", tap=True)
+    # Pick a value 5% below the live price and switch the comparator to
+    # 'at or above' to exercise immediate delivery with no simulated quotes.
+    find("option-below|At or below", tap=True)
+    find("offset-5|−5%", tap=True)
+    find("option-above|At or above", tap=True)
+    find("condition is met")
+    shot("price-rule")
+    find("save-watch|Save alert", tap=True)
+    find("Target met|Last notification", 30)
+    time.sleep(1)
+    adb("shell", "cmd", "statusbar", "expand-notifications")
+    time.sleep(1)
+    shot("price-alert")
+    assert any(n.get("package") == "com.android.systemui" and
+               "SKR price" in label(n) for n in tree()), "No Android SKR price notification"
+    adb("shell", "cmd", "statusbar", "collapse")
+    time.sleep(.6)
+    print("Live proxy price alert arrived", flush=True)
+    find("tab-wallet|^Wallet$", tap=True)
+    find("option-mainnet|^Mainnet$", tap=True)
+    find("wallet-connect|^Connect wallet", tap=True)
+    find("wallet-proof|^Sign & verify", 55, approve=True)
+    find("wallet-proof|^Sign & verify", tap=True)
+    find("Signature verified", 55, approve=True)
+    shot("mainnet")
+    find("Signature verified", tap=True)
+    find("Chain solana:mainnet", 20)
+    shot("mainnet-proof")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(.8)
+    adb("shell", "input", "swipe", "450", "1410", "450", "315", "400")
+    time.sleep(1)
+    find("Seeker status|Genesis token", seconds=15)
+    shot("seeker-status")
+    print("Verified a mainnet message and inspected Seeker membership", flush=True)
+    # Leave the app running in the background. Observe a real request through
+    # the USB proxy, without forcing a job or changing the system clock.
+    find("tab-alerts|^Alerts$", tap=True)
+    find("Target met|Last notification", 20)
+    jobs = adb("shell", "dumpsys", "jobscheduler")
+    if not re.search(re.escape(APP) + r"/[^\s]*SystemJobService", jobs):
+        raise AssertionError("WorkManager did not schedule an Android job")
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    time.sleep(3)
+    started = time.monotonic()
+    print("GeckoScan backgrounded. Waiting for Android to schedule the next quote.", flush=True)
+    interval = OUT / "quote-ok.txt"
+    interval.unlink(missing_ok=True)
+    for _ in range(144):
+        time.sleep(10)
+        if interval.exists():
+            break
+    else:
+        print("Relevant Android jobs:", flush=True)
+        for line in adb("shell", "dumpsys", "jobscheduler").splitlines():
+            if APP in line:
+                print(line[:240], flush=True)
+        raise AssertionError("No background SKR request after 24 minutes")
+    elapsed = int(time.monotonic() - started)
+    focus = adb("shell", "dumpsys", "window")
+    assert not any("mCurrentFocus=" in s and APP + "/" in s for s in focus.splitlines())
+    print(f"Live background SKR quote returned HTTP 200 after {elapsed}s off-screen", flush=True)
+    (OUT / "background.txt").write_text(f"GET /v1/quotes 200 after {elapsed}s off-screen")
+    time.sleep(3)
+    adb("shell", "am", "force-stop", APP)
+    adb("shell", "am", "start", "-W", "-n", APP + "/.MainActivity")
+    time.sleep(5)
+    find("tab-alerts|^Alerts$", tap=True)
+    find("Target met|Last notification", 20)
+    shot("price-restored")
+    find("Enable SKR alert", tap=True)
+    find("Paused", 20)
+    shot("price-paused")
+    print("Confirmed watch persistence and pause after process restart", flush=True)
+
+
 def check_usb_proxy():
     # The real keyless Node proxy runs on the CI host. A receipt is created
     # only after a device request to /health has completed successfully.
@@ -182,8 +268,13 @@ def check_usb_proxy():
       import { writeFileSync } from 'node:fs'
       const listener = server('')
       listener.on('request', (req, res) => res.once('finish', () => {
-        if (req.url === '/health' && res.statusCode === 200)
+        if (res.statusCode !== 200) return
+        if (req.url === '/health')
           writeFileSync('reports/android/usb-ok.txt', 'GET /health 200 via adb reverse')
+        if (req.url.startsWith('/v1/scan/SKRbvo'))
+          writeFileSync('reports/android/scan-ok.txt', 'GET /v1/scan 200 via adb reverse')
+        if (req.url.startsWith('/v1/quotes?mints=SKRbvo'))
+          writeFileSync('reports/android/quote-ok.txt', 'GET /v1/quotes 200 via adb reverse')
       }))
       listener.listen(8787, '127.0.0.1')
     """
@@ -197,6 +288,8 @@ def check_usb_proxy():
             raise AssertionError("The app did not reach the local Node service")
         shot("usb-connected")
         print(receipt.read_text(), flush=True)
+        if EXTENDED:
+            verify_price_and_mainnet()
     finally:
         adb("reverse", "--remove", "tcp:8787", check=False)
         host.terminate()
@@ -217,8 +310,12 @@ def main():
     adb("shell", "pm", "grant", APP, "android.permission.POST_NOTIFICATIONS")
     adb("shell", "pm", "grant", APP, "android.permission.CAMERA")
     adb("logcat", "-c")
-    with record_demo():
-        exercise_app()
+    if EXTENDED:
+        adb("shell", "am", "start", "-W", "-n", APP + "/.MainActivity")
+        time.sleep(7)
+    else:
+        with record_demo():
+            exercise_app()
     check_usb_proxy()
 
 
