@@ -1,4 +1,4 @@
-import { Animated, Easing, StyleSheet, View } from 'react-native'
+import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native'
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { useEffect, useRef, useState } from 'react'
 import { c, font, styles, T, tap } from './kit'
@@ -6,8 +6,9 @@ import { compact, price } from '../format'
 import type { Assessment } from '../../../shared/risk'
 
 export function Finder({ active = false }: { active?: boolean }) {
-  const [progress] = useState(() => new Animated.Value(0))
+  const [progress] = useState(() => new Animated.Value(0.75))
   useEffect(() => {
+    let mounted = true
     const sweep = Animated.loop(
       Animated.sequence([
         Animated.timing(progress, {
@@ -23,10 +24,27 @@ export function Finder({ active = false }: { active?: boolean }) {
           useNativeDriver: true,
         }),
       ]),
+      { iterations: active ? -1 : 1 },
     )
-    sweep.start()
-    return () => sweep.stop()
-  }, [progress])
+    function update(reduced: boolean) {
+      if (!mounted) return
+      sweep.stop()
+      if (reduced) {
+        progress.setValue(0.75)
+        return
+      }
+      sweep.reset()
+      progress.setValue(0)
+      sweep.start()
+    }
+    const change = AccessibilityInfo.addEventListener('reduceMotionChanged', update)
+    void AccessibilityInfo.isReduceMotionEnabled().then(update, () => update(true))
+    return () => {
+      mounted = false
+      change.remove()
+      sweep.stop()
+    }
+  }, [active, progress])
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.middle]}>
       <Svg width="100%" height="100%" viewBox="0 0 340 224" preserveAspectRatio="xMidYMid slice">

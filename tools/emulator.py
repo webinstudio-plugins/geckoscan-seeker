@@ -131,6 +131,16 @@ def check_alert():
     raise AssertionError("Threshold notification was not visible")
 
 
+def scanner_tap(x, y):
+    # The scanner animates on open. Android's UI Automator requires a fully
+    # idle window, so use the known scanner controls at our fixed resolution.
+    # All authorization/signing prompts still require wallet IDs in find().
+    if not any("mCurrentFocus=" in s and APP + "/" in s for s in adb("shell", "dumpsys", "window").splitlines()):
+        raise AssertionError("Scanner isn't the foreground app")
+    adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(.8)
+
+
 def main():
     if not os.environ.get("GITHUB_ACTIONS") or "1" not in {
         adb("shell", "getprop", "ro.kernel.qemu"), adb("shell", "getprop", "ro.boot.qemu"),
@@ -151,10 +161,10 @@ def main():
 
 def exercise_app():
     adb("shell", "am", "start", "-W", "-n", APP + "/.MainActivity")
-    find("tab-wallet|^Wallet$", 55)
-    time.sleep(2)
+    time.sleep(7)
     shot("scan")
-    find("tab-wallet|^Wallet$", tap=True)
+    scanner_tap(758, 1800)
+    find("wallet-connect|^Connect wallet", seconds=30)
     shot("wallet")
     find("wallet-connect|^Connect wallet", tap=True)
     find("wallet-proof|^Sign & verify", 55, approve=True)
@@ -171,7 +181,7 @@ def exercise_app():
     shot("markets")
     find("tab-scan|^Scan$", tap=True)
     try:
-        find("camera|Open camera", tap=True)
+        scanner_tap(430, 922)
         shot("camera")
         find("Checking Solana pools|report-symbol|risk-card|No Solana token|busy. Retry", seconds=22)
         print("Camera decoded SKR image", flush=True)
