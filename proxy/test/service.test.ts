@@ -44,6 +44,19 @@ test('allowlist, mint validation, methods and no arbitrary URLs', async () => {
   assert.equal((await handle(new Request('https://proxy.example/health', { method: 'POST' }))).status, 405)
   assert.equal(count, 0)
 })
+test('only exposes Digital Asset Links for the publisher-configured signing certificate', async () => {
+  const url = '/.well-known/assetlinks.json'
+  assert.equal((await createService()(req(url))).status, 404)
+  const handle = createService({ certificate: 'e7'.repeat(32) })
+  const r = await handle(req(url))
+  assert.equal(r.status, 200)
+  assert.match(r.headers.get('content-type')!, /^application\/json/)
+  const [statement] = await r.json()
+  assert.equal(statement.target.package_name, 'com.webinstudio.geckoscan')
+  assert.deepEqual(statement.target.sha256_cert_fingerprints, [Array(32).fill('E7').join(':')])
+  assert.equal((await handle(req(url + '?certificate=untrusted'))).status, 400)
+  assert.equal((await createService({ certificate: 'wrong' })(req(url))).status, 502)
+})
 test('coalesces concurrent requests and respects cache TTL and numeric zero', async () => {
   let time = 0,
     count = 0

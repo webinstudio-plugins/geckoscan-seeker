@@ -2,10 +2,12 @@ import { markets, pnl, quotes, scan } from '../../shared/market.ts'
 import { getJson, publicRead } from '../../shared/http.ts'
 import { attribution, attributionUrl, MarketError, type Feed, type Read, type Source } from '../../shared/model.ts'
 import { isMint } from '../../shared/tokens.ts'
+import { assetLinks } from './assetlinks.ts'
 
 type Item = { body: unknown; time: number; expires: number }
 type Config = {
   key?: string
+  certificate?: string
   now?: () => number
   upstream?: Read
   budget?: number
@@ -93,6 +95,8 @@ export function createService(config: Config = {}) {
       const { pathname, searchParams, search } = new URL(request.url)
       if (request.url.length > 1500) throw new MarketError(400, 'Request too long.')
       visitors.take(ip, pathname.startsWith('/v1/scan/') ? 6 : 1, 90, now())
+      if (pathname === '/.well-known/assetlinks.json' && !search && config.certificate)
+        return json(assetLinks(config.certificate))
       if (pathname === '/health') return json({ ok: true, source, attribution, link: attributionUrl })
       if (search && pathname !== '/v1/quotes') throw new MarketError(400, 'Unexpected parameters.')
       let data: unknown

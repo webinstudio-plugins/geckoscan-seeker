@@ -6,12 +6,23 @@
 
 Built for the [Superteam × CoinGecko Long Tail Seeker Mobile Apps track](https://superteam.fun/earn/listing/long-tail-seeker-mobile-apps-with-coingecko-data). Native Android with Expo 58, React Native, TypeScript and Solana Mobile Wallet Adapter. The phone runs native views and a bundled Hermes program. It needs no browser shell, WebView, Metro server or Expo Go.
 
+<p>
+  <img src="docs/screenshots/android-scan.png" width="24%" alt="Native scanner with QR camera and paste controls">
+  <img src="docs/screenshots/android-report.png" width="24%" alt="Live SKR report with hourly chart, risk, liquidity and pool age">
+  <img src="docs/screenshots/android-alerts.png" width="24%" alt="Android heads-up notification and matching liquidity rule">
+  <img src="docs/screenshots/android-wallet.png" width="24%" alt="Verified devnet signature from Solana Mobile Fake Wallet">
+</p>
+
+Captured on an Android 15 emulator during the [signed APK rehearsal](https://github.com/webinstudio-plugins/geckoscan-seeker/actions/runs/48912888367). The app used CoinGecko’s public onchain feed and a disposable devnet account. The liquidity threshold was deliberately set below the live value to show immediate delivery.
+
 ## Try it on Android
 
 1. Install the release APK on an ARM64 phone or x86_64 emulator. Install an MWA wallet such as Seed Vault Wallet, Phantom, Solflare or [Solana Mobile Fake Wallet](https://github.com/solana-mobile/mobile-wallet-adapter/releases) for testing.
 2. Select **Wallet → Devnet → Connect wallet**. Approve in the wallet, tap **Sign & verify**, then open the proof. This signs a one-time message. No funds are required.
 3. Select **Scan** and tap **SKR**, scan this QR on another screen, or paste the mint below. Drag across the hourly chart to feel each point and read its price and volume. Tap the risk score to inspect the reasons, then **Sign & verify** to include the mint in a new proof.
 4. Tap **Watch**. Choose a USD price or total DEX liquidity target. Tap the notification to return to that token. A swap always requires a separate review and wallet approval.
+
+**Wallet identity on the demo build.** The GitHub repository identifies this project. It cannot establish an Android domain association for github.com. Fake Wallet can show “Verification failed” for that website check during authorization. The separate **Signature verified** result is a local cryptographic check of your signed message. Use a disposable test wallet for the demo. A publisher can [verify a domain and a stable signing key](docs/DEPLOYMENT.md#android-wallet-identity) before distributing a production build.
 
 <img src="docs/qr/skr.png" width="148" alt="Solana mint QR for SKR">
 
@@ -23,6 +34,8 @@ SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3
 
 ## What the phone does
 
+See [what leaves the phone](docs/PRIVACY.md) for camera, clipboard, watchlist, wallet and proxy behavior.
+
 | Tab | What to try |
 | --- | --- |
 | Scan | Use the rear camera and torch, paste a mint, or pick a known token. QR payloads are parsed locally. The scanner never follows a payment link or sends a camera frame. |
@@ -32,11 +45,7 @@ SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3
 
 ## Live Pro previews
 
-These are **documentation renders** from real local proxy responses. The PNGs include their UTC capture times. [The renderer](tools/screenshots.mjs) uses the app's pricing formatters and risk engine. It runs outside the Android bundle.
-
-<img src="docs/screenshots/pro-scan.png" width="310" alt="Live SKR scan with a score breakdown and hourly chart"> <img src="docs/screenshots/pro-markets.png" width="310" alt="Solana trending pools sampled from the live Pro proxy">
-
-[Powered by CoinGecko API](https://www.coingecko.com/en/api)
+Open the [SKR report](docs/screenshots/pro-scan.png) and [trending pools](docs/screenshots/pro-markets.png) for documentation renders from real local Pro proxy responses. Each PNG includes its UTC capture time. [The renderer](tools/screenshots.mjs) uses the app's pricing formatters and risk engine. It runs outside the Android bundle. [Powered by CoinGecko API](https://www.coingecko.com/en/api).
 
 ## Setup
 
@@ -58,6 +67,8 @@ npm --prefix proxy run dev
 | `COINGECKO_PRO_API_KEY` | Proxy process or provider secret store only. Leave empty for public access. |
 | `HOST` and `PORT` | Node listener, defaulting to `127.0.0.1` and `8787`. |
 | `EXPO_PUBLIC_PROXY_URL` | Optional public HTTPS origin in the Expo environment or GitHub Actions repository **variable**. No keys, paths or query strings. |
+| `EXPO_PUBLIC_DAPP_ORIGIN` | Optional publisher-controlled HTTPS origin for the wallet identity. Set at build time only. |
+| `ANDROID_CERT_SHA256` | Optional public signer certificate fingerprint on the server. Enables the Android Digital Asset Links route. |
 
 For a local end-to-end run, start the proxy with server credentials and run `adb reverse tcp:8787 tcp:8787`. Choose **Data source → Use local USB proxy** on the phone. The health badge becomes **CG Pro** when the server has a credential. Verify a scan too. For remote use follow the [Cloudflare Workers, Vercel, Render and Fly.io guide](docs/DEPLOYMENT.md).
 
@@ -114,6 +125,7 @@ The [proxy](proxy/src/service.ts) exposes a small set of GET routes. Fixed origi
 ```sh
 npm --prefix app run check
 npm --prefix app run lint
+npm --prefix app run check:bundle
 npm --prefix proxy run typecheck
 npm --prefix proxy test
 npm --prefix proxy run build

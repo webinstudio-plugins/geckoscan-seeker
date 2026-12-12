@@ -44,6 +44,15 @@ docker run --rm -p 127.0.0.1:8787:8787 -e COINGECKO_PRO_API_KEY geckoscan-proxy
 
 Set the **public** Actions repository variable `EXPO_PUBLIC_PROXY_URL` to the HTTPS origin with no path, query string or credentials. The next build uses it as the default. For a previously installed APK, use **Data source → Check & save**. Users can explicitly return to the built-in public feed if their proxy is offline.
 
+## Android wallet identity
+
+The [MWA protocol](https://github.com/solana-mobile/mobile-wallet-adapter/blob/main/spec/spec.md#dapp-identity-verification) lets wallets check a website against the Android package and signing certificate. An unverified origin may trigger a warning or refusal in some wallets. This check is independent of the Ed25519 message proof. Never attribute a signing identity to a domain you do not control.
+
+1. Choose a stable [Android signing identity](TESTING.md#android-release-gate). Each fresh CI signer has a different fingerprint.
+2. Use the **certificate** SHA-256 digest from `apksigner verify --print-certs`. The APK file checksum is different. Set the server variable `ANDROID_CERT_SHA256` to that digest, with or without colons, on an origin you control. You can also host the release's generated [assetlinks.json](https://github.com/webinstudio-plugins/geckoscan-seeker/releases/latest/download/assetlinks.json) as a static file for its specific signer.
+3. Check that `https://your-origin/.well-known/assetlinks.json` returns HTTP 200 with JSON and no redirects. Review the [Android Digital Asset Links statement](https://developers.google.com/digital-asset-links/v1/getting-started) and confirm the package and certificate. The file contains no signing secret.
+4. Set the public build variable `EXPO_PUBLIC_DAPP_ORIGIN` to this HTTPS origin. Build with the matching signer and verify the wallet's authorization screen. A proxy URL entered on the phone never changes the wallet identity.
+
 ## Limits and operations
 
 - The proxy accepts only fixed GET routes, canonical 32-byte Solana addresses and batches of up to 24 mints. Caller headers and URLs are never forwarded to the data provider.

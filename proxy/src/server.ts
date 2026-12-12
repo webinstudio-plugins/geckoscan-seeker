@@ -3,7 +3,7 @@ import { createService } from './service.ts'
 import { pathToFileURL } from 'node:url'
 
 export function server(key = process.env.COINGECKO_PRO_API_KEY) {
-  const handle = createService({ key })
+  const handle = createService({ key, certificate: process.env.ANDROID_CERT_SHA256 })
   return createServer(async (req, res) => {
     try {
       const request = new Request('http://localhost' + (req.url ?? '/'), { method: req.method })

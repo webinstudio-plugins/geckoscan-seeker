@@ -1,9 +1,13 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { unzipSync } from 'fflate'
 
 const cwd = fileURLToPath(new URL('../', import.meta.url))
+const key = process.env.COINGECKO_PRO_API_KEY
+// The optional exact-match value stays in this Node process, including when
+// git reads the object database for the history inspection.
+delete process.env.COINGECKO_PRO_API_KEY
 const git = (...args) => execFileSync('git', args, { cwd, maxBuffer: 96 * 1024 * 1024 })
 const sensitiveNames =
   /(?:^|\/)(?:\.env(?:\..*)?|\.dev\.vars.*|.*\.(?:keystore|jks|p12|pem|key)|google-services\.json)$/i
@@ -13,7 +17,6 @@ const rules = [
   /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/,
   /(?:COINGECKO_PRO_API_KEY|x-cg-pro-api-key)\s*[:=]\s*["']?[\w-]{16,}/i,
 ]
-const key = process.env.COINGECKO_PRO_API_KEY
 const secrets = key
   ? [Buffer.from(key), Buffer.from(key, 'utf16le'), Buffer.from(Buffer.from(key).toString('base64'))]
   : []
@@ -30,6 +33,15 @@ function check(name, bytes, client = false) {
 }
 const files = git('ls-files', '--cached', '--others', '--exclude-standard', '-z').toString().split('\0').filter(Boolean)
 for (const f of files) check(f, readFileSync(cwd + f), f.startsWith('app/') || f.startsWith('shared/'))
+// CNG output is intentionally ignored by Git. Inspect the app-owned generated
+// native source too, without reading build caches or the template debug key.
+for (const pattern of [
+  'app/android/*.{gradle,properties,kts}',
+  'app/android/app/*.{gradle,properties,pro,kts}',
+  'app/android/app/src/**/*.{xml,json,java,kt,js}',
+]) {
+  for (const name of globSync(pattern, { cwd })) check(name, readFileSync(cwd + name), true)
+}
 // Read each unique committed file once, including old versions no longer on disk.
 const revs = git('rev-list', '--objects', '--all').toString().trim().split('\n').filter(Boolean)
 if (revs.length) {

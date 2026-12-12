@@ -4,7 +4,16 @@ import { randomUUID } from 'expo-crypto'
 import { Buffer } from 'buffer'
 import { challenge, verifyProof, type Network, type Proof, type Session } from './proof'
 
-const identity = { name: 'GeckoScan Seeker', uri: 'https://github.com/webinstudio-plugins/geckoscan-seeker' }
+// The signing identity must be chosen by the publisher, never by user-entered proxy URLs.
+const identity = {
+  name: 'GeckoScan Seeker',
+  ...(process.env.EXPO_PUBLIC_DAPP_ORIGIN
+    ? { uri: process.env.EXPO_PUBLIC_DAPP_ORIGIN }
+    : {
+        uri: 'https://github.com/webinstudio-plugins/geckoscan-seeker/',
+        icon: 'raw/refs/heads/main/app/assets/icon.png',
+      }),
+}
 export type Operation =
   { type: 'connect' } | { type: 'proof'; mint?: string } | { type: 'transaction'; transaction: VersionedTransaction }
 export type Result = { session: Session; proof?: Proof; signed?: VersionedTransaction }

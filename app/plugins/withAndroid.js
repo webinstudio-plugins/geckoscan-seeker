@@ -3,6 +3,14 @@ const { mkdir, writeFile, readFile, appendFile } = require('node:fs/promises')
 const path = require('node:path')
 
 module.exports = function withAndroid(config) {
+  const origins = {
+    EXPO_PUBLIC_DAPP_ORIGIN: process.env.EXPO_PUBLIC_DAPP_ORIGIN,
+    EXPO_PUBLIC_PROXY_URL: process.env.EXPO_PUBLIC_PROXY_URL,
+  }
+  for (const [name, value] of Object.entries(origins)) {
+    if (value && !/^https:\/\/[a-z0-9][a-z0-9.-]*[a-z0-9](?::\d{1,5})?$/i.test(value))
+      throw new Error(name + ' must be an HTTPS origin without credentials, path or query.')
+  }
   withAndroidManifest(config, (mod) => {
     const manifest = mod.modResults.manifest
     const app = manifest.application[0]
@@ -25,12 +33,15 @@ module.exports = function withAndroid(config) {
       // unless the member itself is kept. See expo/expo#51337.
       const proguard = path.join(mod.modRequest.platformProjectRoot, 'app/proguard-rules.pro')
       if (!(await readFile(proguard, 'utf8')).includes('# GeckoScan WorkManager')) {
-        await appendFile(proguard, `
+        await appendFile(
+          proguard,
+          `
 # GeckoScan WorkManager
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
 -keep class * extends androidx.work.InputMerger { <init>(); }
 -keep class * extends androidx.work.ListenableWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }
-`)
+`,
+        )
       }
       const folder = path.join(mod.modRequest.platformProjectRoot, 'app/src/main/res/xml')
       await mkdir(folder, { recursive: true })
