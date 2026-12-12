@@ -30,7 +30,7 @@ export type Pool = {
   reserve: Value
   volume: Value
 }
-export type Flow = { buys: number; sells: number; basis:'trades'|'hour' }
+export type Flow = { buys: number; sells: number; basis: 'trades' | 'hour' }
 export type Security = {
   mintAuthority: boolean | null
   freezeAuthority: boolean | null
@@ -39,25 +39,26 @@ export type Security = {
   largest: Value
   holders: Value
 }
-export type Scan = Row & Security & {
-  decimals: Value
-  pools: Pool[]
-  candles: number[][]
-  flow: Flow | null
-  partial: string[]
-}
+export type Scan = Row &
+  Security & {
+    decimals: Value
+    pools: Pool[]
+    candles: number[][]
+    flow: Flow | null
+    partial: string[]
+  }
 export type Pnl = {
   realized: Value
   unrealized: Value
   count: Value
-  tokens: { mint: string; symbol:string; realized: Value; unrealized: Value }[]
+  tokens: { mint: string; symbol: string; realized: Value; unrealized: Value }[]
 }
-export type Read = (path:string, seconds:number)=>Promise<unknown>
+export type Read = (path: string, seconds: number) => Promise<unknown>
 export class MarketError extends Error {
   status: number
-  constructor(status:number, message:string) {
+  constructor(status: number, message: string) {
     super(message)
-    this.status=status
+    this.status = status
   }
 }
 export const attribution = 'Powered by CoinGecko API'

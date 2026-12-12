@@ -64,22 +64,51 @@ def find(pattern, seconds=30, approve=False, tap=False):
 
 
 def main():
-    if not os.environ.get("GITHUB_ACTIONS") or adb("shell", "getprop", "ro.kernel.qemu") != "1":
+    if not os.environ.get("GITHUB_ACTIONS") or "1" not in {
+        adb("shell", "getprop", "ro.kernel.qemu"), adb("shell", "getprop", "ro.boot.qemu"),
+    }:
         raise RuntimeError("This script requires a GitHub Actions emulator.")
     assert "Success" in adb("install", "fakewallet.apk")
     assert "Success" in adb("install", os.environ["APK"])
+    adb("shell", "pm", "grant", APP, "android.permission.POST_NOTIFICATIONS")
     adb("logcat", "-c")
     adb("shell", "am", "start", "-W", "-n", APP + "/.MainActivity")
-    find("tab-wallet", 55)
+    find("tab-wallet|^Wallet$", 55)
     time.sleep(2)
     shot("scan")
-    find("tab-wallet", tap=True)
-    find("wallet-connect", tap=True)
-    find("wallet-proof", 55, approve=True)
+    find("tab-wallet|^Wallet$", tap=True)
+    shot("wallet")
+    find("wallet-connect|^Connect wallet", tap=True)
+    find("wallet-proof|^Sign & verify", 55, approve=True)
     shot("wallet-connected")
-    find("wallet-proof", tap=True)
+    find("wallet-proof|^Sign & verify", tap=True)
     find("Signature verified", 55, approve=True)
     shot("wallet-verified")
+    # Market data can be rate-limited for shared CI IPs. Keep the wallet gate
+    # independent and archive exactly what was shown in the app.
+    find("tab-alerts|^Alerts$", tap=True)
+    shot("alerts-empty")
+    find("tab-markets|^Markets$", tap=True)
+    time.sleep(6)
+    shot("markets")
+    find("tab-scan|^Scan$", tap=True)
+    find("quick-SKR|Scan SKR", tap=True)
+    try:
+        find("risk-card|Risk score", seconds=36)
+        shot("report")
+        adb("shell", "input", "swipe", "500", "1600", "500", "640", "450")
+        time.sleep(.7)
+        shot("liquidity")
+        find("watch-token|^Watch$", tap=True)
+        find("offset-5|^\\+5%", tap=True)
+        shot("alert-form")
+        find("save-watch|Save alert", tap=True)
+        find("alert-rule|View token")
+        time.sleep(2)
+        shot("alerts")
+    except AssertionError:
+        shot("market-unavailable")
+        print("::warning::Live market inspection was incomplete. Review emulator captures.")
 
 
 if __name__ == "__main__":

@@ -4,10 +4,17 @@ import nacl from 'tweetnacl'
 import { isMint } from '../../../shared/tokens.ts'
 
 export type Network = 'devnet' | 'mainnet'
-export type Proof = { address:string; network:Network; mint?:string; message:string; signature:string; verifiedAt:number }
+export type Proof = {
+  address: string
+  network: Network
+  mint?: string
+  message: string
+  signature: string
+  verifiedAt: number
+}
 export type Session = { address: string; token: string; network: Network; walletUri?: string }
 
-export function challenge(address: string, network: Network, nonce:string, mint?:string, now=Date.now()) {
+export function challenge(address: string, network: Network, nonce: string, mint?: string, now = Date.now()) {
   if (!isMint(address) || (mint !== undefined && !isMint(mint)) || !/^[a-fA-F\d-]{16,64}$/.test(nonce)) {
     throw new Error('Invalid proof parameters.')
   }
@@ -24,8 +31,8 @@ export function challenge(address: string, network: Network, nonce:string, mint?
 
 // Wallets normally return message || Ed25519 signature. Some return a detached signature.
 export function verifyProof(address: string, message: string, signed: Uint8Array) {
-  const bytes = Buffer.from(message,'utf8')
-  const matching = signed.length === bytes.length + 64 && bytes.every((b,i)=>b === signed[i])
+  const bytes = Buffer.from(message, 'utf8')
+  const matching = signed.length === bytes.length + 64 && bytes.every((b, i) => b === signed[i])
   if (signed.length !== 64 && !matching) throw new Error('The wallet signed a different message.')
   const sig = signed.slice(-64)
   if (!nacl.sign.detached.verify(bytes, sig, new PublicKey(address).toBytes())) {
