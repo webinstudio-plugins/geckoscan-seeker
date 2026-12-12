@@ -10,10 +10,11 @@ import {
   VersionedTransaction,
 } from '@solana/web3.js'
 import { SKR, SOL } from '../../shared/tokens'
-import { SPL } from '../src/wallet/portfolio'
+import { EXTENSIONS, SPL } from '../src/wallet/portfolio'
 import {
   buildDevnetWrap,
   lamports,
+  readOutputMint,
   tokenAccount,
   verifyRoute,
   verifySigned,
@@ -96,9 +97,24 @@ function syntheticOrder(receiver = dest, extra = false) {
     lastValidBlockHeight: '120000',
   } satisfies Order
 }
+test('uses initialized onchain mint decimals and rejects non-mint accounts', () => {
+  const data = Buffer.alloc(82)
+  data[44] = 6
+  assert.throws(() => readOutputMint({ owner: SPL, data }))
+  data[45] = 1
+  assert.equal(readOutputMint({ owner: SPL, data }).decimals, 6)
+  assert.throws(() => readOutputMint({ owner: SystemProgram.programId, data }))
+  const extended = Buffer.concat([data, Buffer.alloc(160)])
+  extended[165] = 2
+  assert.throws(() => readOutputMint({ owner: EXTENSIONS, data: extended }))
+  extended[165] = 1
+  assert.ok(readOutputMint({ owner: EXTENSIONS, data: extended }).program.equals(EXTENSIONS))
+  assert.throws(() => readOutputMint({ owner: SPL, data: extended }))
+})
 test('only accepts the reviewed route, signer, exact input, output, fees and slippage', () => {
   const order = syntheticOrder()
-  assert.equal(verifyRoute(order, intent, []).signatures.length, 1)
+  assert.equal(verifyRoute(order, intent, [], SPL).signatures.length, 1)
+  assert.throws(() => verifyRoute(order, intent, [], EXTENSIONS))
   for (const changed of [
     { taker: SKR },
     { inAmount: '1' },
@@ -107,8 +123,9 @@ test('only accepts the reviewed route, signer, exact input, output, fees and sli
     { slippageBps: 5000 },
     { feeBps: 100 },
     { otherAmountThreshold: '5' },
+    { otherAmountThreshold: order.outAmount },
     syntheticOrder(Keypair.generate().publicKey),
     syntheticOrder(dest, true),
   ])
-    assert.throws(() => verifyRoute({ ...order, ...changed }, intent, []))
+    assert.throws(() => verifyRoute({ ...order, ...changed }, intent, [], SPL))
 })

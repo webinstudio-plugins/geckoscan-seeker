@@ -70,6 +70,16 @@ export type Intent = { owner: string; output: string; amount: number }
 function requireMatch(value: unknown): asserts value {
   if (!value) throw new Error('This route does not match the reviewed swap. Request another quote.')
 }
+// SPL Mint and Token-2022 share an 82-byte base layout. An extended mint
+// has padding up to the account type byte at offset 165 (Mint = 1).
+export function readOutputMint(account: { owner: PublicKey; data: Uint8Array } | null) {
+  requireMatch(account)
+  const { owner: program, data } = account
+  requireMatch(program.equals(SPL) || program.equals(EXTENSIONS))
+  requireMatch(data.length === 82 || (program.equals(EXTENSIONS) && data.length > 165 && data[165] === 1))
+  requireMatch(data[45] === 1)
+  return { program, decimals: data[44]! }
+}
 function uint(data: Uint8Array, offset: number, length: number) {
   requireMatch(data.length >= offset + length)
   let n = 0n
@@ -89,7 +99,7 @@ export function parseOrder(order: Order, intent: Intent) {
   )
   const out = BigInt(order.outAmount),
     min = BigInt(order.otherAmountThreshold)
-  requireMatch(min > 0n && min <= out && min >= (out * BigInt(10_000 - SLIPPAGE)) / 10_000n)
+  requireMatch(min > 0n && min === (out * BigInt(10_000 - SLIPPAGE)) / 10_000n)
   requireMatch(order.transaction && order.requestId && Number.isSafeInteger(Number(order.lastValidBlockHeight)))
   requireMatch(
     [order.feeBps, order.signatureFeeLamports, order.prioritizationFeeLamports, order.rentFeeLamports].every(
@@ -108,8 +118,14 @@ export function parseOrder(order: Order, intent: Intent) {
 
 // Limit the signing surface to exact-in Metis V2 SOL routes. Reject unfamiliar
 // programs, instruction versions, extra SOL transfers or a different output ATA.
-export function verifyRoute(order: Order, intent: Intent, lookups: AddressLookupTableAccount[]) {
+export function verifyRoute(
+  order: Order,
+  intent: Intent,
+  lookups: AddressLookupTableAccount[],
+  outputProgram: PublicKey,
+) {
   const tx = parseOrder(order, intent)
+  requireMatch(outputProgram.equals(SPL) || outputProgram.equals(EXTENSIONS))
   const owner = new PublicKey(intent.owner),
     output = new PublicKey(intent.output)
   const inputAta = tokenAccount(owner, WSOL)
@@ -131,7 +147,10 @@ export function verifyRoute(order: Order, intent: Intent, lookups: AddressLookup
       const programKey = at(5),
         mint = at(3)
       requireMatch(programKey && (programKey.equals(SPL) || programKey.equals(EXTENSIONS)) && mint)
-      requireMatch(at(1)?.equals(tokenAccount(owner, mint, programKey)))
+      requireMatch(at(1)?.equals(tokenAccount(owner, mint, programKey)) && at(4)?.equals(SystemProgram.programId))
+      requireMatch(
+        (mint.equals(WSOL) && programKey.equals(SPL)) || (mint.equals(output) && programKey.equals(outputProgram)),
+      )
     } else if (program?.equals(SystemProgram.programId)) {
       requireMatch(
         at(0)?.equals(owner) &&
@@ -157,7 +176,7 @@ export function verifyRoute(order: Order, intent: Intent, lookups: AddressLookup
       requireMatch(at(shared ? 1 : 0)?.equals(owner) && at(shared ? 2 : 1)?.equals(inputAta))
       requireMatch(at(shared ? 6 : 3)?.equals(WSOL) && at(shared ? 7 : 4)?.equals(output))
       const dest = at(shared ? 5 : 2)
-      requireMatch(dest?.equals(tokenAccount(owner, output)) || dest?.equals(tokenAccount(owner, output, EXTENSIONS)))
+      requireMatch(dest?.equals(tokenAccount(owner, output, outputProgram)))
       swaps++
     } else requireMatch(false)
   }

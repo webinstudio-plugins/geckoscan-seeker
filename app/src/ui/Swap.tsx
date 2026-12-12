@@ -49,7 +49,7 @@ export function Swap({
   const token = target && target.mint !== SOL ? target : null
   const symbol = wrap ? 'wSOL' : (token?.symbol ?? 'SKR')
   const output = wrap ? SOL : (token?.mint ?? SKR)
-  const decimals = wrap ? 9 : token ? token.decimals : 6
+  const decimals = review?.decimals ?? null
   const owner = wallet.session?.address
   const network = wrap ? 'devnet' : 'mainnet'
   const remaining = Math.max(0, Math.ceil(((review?.created ?? 0) + 45_000 - tick) / 1000))

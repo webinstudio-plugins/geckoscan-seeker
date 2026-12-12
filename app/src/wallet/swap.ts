@@ -1,10 +1,16 @@
-import { AddressLookupTableAccount, PublicKey, type VersionedTransaction } from '@solana/web3.js'
+import {
+  AddressLookupTableAccount,
+  AddressLookupTableProgram,
+  PublicKey,
+  type VersionedTransaction,
+} from '@solana/web3.js'
 import { Buffer } from 'buffer'
 import { SOL } from '../../../shared/tokens'
 import { rpc } from './portfolio'
 import {
   buildDevnetWrap,
   parseOrder,
+  readOutputMint,
   verifyRoute,
   verifySigned,
   type Order,
@@ -17,6 +23,7 @@ export type Review = {
   network: Network
   owner: string
   output: string
+  decimals: number
   amount: number
   tx: VersionedTransaction
   expected: Uint8Array
@@ -57,6 +64,7 @@ export async function buildReview(network: Network, intent: Intent): Promise<Rev
     return {
       ...intent,
       output: SOL,
+      decimals: 9,
       network,
       tx,
       created,
@@ -82,14 +90,17 @@ export async function buildReview(network: Network, intent: Intent): Promise<Rev
   if (!order.transaction) throw new Error('No funded Jupiter route. Check your mainnet SOL balance.')
   const parsed = parseOrder(order, intent)
   const keys = parsed.message.addressTableLookups.map((a) => a.accountKey)
-  const accounts = keys.length ? await conn.getMultipleAccountsInfo(keys) : []
+  const [mint, ...accounts] = await conn.getMultipleAccountsInfo([new PublicKey(intent.output), ...keys])
+  const { decimals, program } = readOutputMint(mint ?? null)
   const tables = accounts.map((account, i) => {
-    if (!account) throw new Error('A swap address table is unavailable. Refresh the quote.')
+    if (!account?.owner.equals(AddressLookupTableProgram.programId))
+      throw new Error('A swap address table is unavailable. Refresh the quote.')
     return new AddressLookupTableAccount({ key: keys[i]!, state: AddressLookupTableAccount.deserialize(account.data) })
   })
-  const tx = verifyRoute(order, intent, tables)
+  const tx = verifyRoute(order, intent, tables, program)
   return {
     ...intent,
+    decimals,
     network,
     tx,
     order,
@@ -103,7 +114,8 @@ export async function buildReview(network: Network, intent: Intent): Promise<Rev
 export async function submit(review: Review, signed: VersionedTransaction) {
   verifySigned(signed, review.expected, review.owner)
   const conn = rpc(review.network)
-  if ((await conn.getBlockHeight()) > review.lastBlock) throw new Error('Quote expired. Nothing was submitted.')
+  if ((await conn.getBlockHeight()) > review.lastBlock || Date.now() - review.created > 45000)
+    throw new Error('Quote expired. Nothing was submitted.')
   if (review.network === 'devnet' && !review.order) {
     return await conn.sendRawTransaction(signed.serialize(), { skipPreflight: false, maxRetries: 2 })
   }
