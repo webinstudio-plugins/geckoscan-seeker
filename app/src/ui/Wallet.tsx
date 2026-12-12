@@ -17,7 +17,8 @@ import type { Pnl, Quote, Scan, Source } from '../../../shared/model'
 import { SKR, SOL } from '../../../shared/tokens'
 import type { Wallet } from '../wallet/useWallet'
 import type { Proof } from '../wallet/proof'
-import { markToMarket, portfolio, type Holdings } from '../wallet/portfolio'
+import { markToMarket, portfolio, positionId, type Holdings } from '../wallet/portfolio'
+import { targetNumber } from '../alerts/rules'
 import { capital, price, units } from '../format'
 import { ellipsify } from '../../utils/ellipsify'
 import {
@@ -25,6 +26,7 @@ import {
   Address,
   Chip,
   ErrorBox,
+  Field,
   Group,
   IconButton,
   Loading,
@@ -58,6 +60,69 @@ export function ProofSheet({ proof, close }: { proof: Proof; close: () => void }
   )
 }
 
+function EntryPrices({
+  wallet,
+  marks,
+  source,
+  close,
+}: {
+  wallet: Wallet
+  marks: ReturnType<typeof markToMarket>
+  source: Source
+  close: () => void
+}) {
+  const [inputs, setInputs] = useState<Record<string, string>>(() =>
+    Object.fromEntries(Object.entries(wallet.costs).map(([key, cost]) => [key, String(cost)])),
+  )
+  const [invalid, setInvalid] = useState('')
+  function save() {
+    const next: Record<string, number> = {}
+    for (const [id, entry] of Object.entries(inputs)) {
+      if (!entry.trim()) continue
+      const value = targetNumber(entry)
+      if (value === null) {
+        setInvalid('Use positive USD entry prices, or leave fields blank.')
+        return
+      }
+      next[id] = value
+    }
+    wallet.setCosts(next)
+    close()
+  }
+  return (
+    <Sheet title="Average entry prices" source={source} close={close}>
+      <T kind="muted">
+        Enter your average USD cost per token. Only priced holdings with an entry count toward this estimate. Entries
+        clear when you disconnect.
+      </T>
+      {marks.rows
+        .filter((row) => row.value !== null && row.quantity > 0)
+        .map((row) => {
+          const id = positionId(row)
+          const name = row.label ?? ellipsify(row.mint, 5, '…')
+          return (
+            <View key={id} style={{ gap: 7 }}>
+              <View style={styles.split}>
+                <T kind="strong">{name}</T>
+                <T kind="small">Now {price(row.value! / row.quantity)}</T>
+              </View>
+              <Field
+                value={inputs[id] ?? ''}
+                onChangeText={(v) => setInputs((prev) => ({ ...prev, [id]: v }))}
+                accessibilityLabel={'Cost per ' + name}
+                placeholder="Average cost in USD"
+                keyboardType="decimal-pad"
+                maxLength={30}
+              />
+            </View>
+          )
+        })}
+      <ErrorBox text={invalid} />
+      <Action label="Apply entry prices" onPress={save} />
+    </Sheet>
+  )
+}
+
 function Portfolio({ wallet, inspect, source }: { wallet: Wallet; inspect: (mint: string) => void; source: Source }) {
   const owner = wallet.session!.address
   const chain = wallet.network
@@ -70,6 +135,7 @@ function Portfolio({ wallet, inspect, source }: { wallet: Wallet; inspect: (mint
   const [pnl, setPnl] = useState<Pnl | null>(null)
   const [fetching, setFetching] = useState(false)
   const [pnlError, setPnlError] = useState('')
+  const [editing, setEditing] = useState(false)
   useEffect(() => {
     let current = true
     async function load() {
@@ -111,7 +177,7 @@ function Portfolio({ wallet, inspect, source }: { wallet: Wallet; inspect: (mint
       setFetching(false)
     }
   }
-  const marks = markToMarket(state?.assets ?? [], quotes)
+  const marks = markToMarket(state?.assets ?? [], quotes, wallet.costs)
   const onMain = chain === 'mainnet'
   return (
     <>
@@ -164,6 +230,11 @@ function Portfolio({ wallet, inspect, source }: { wallet: Wallet; inspect: (mint
                 <T kind="small" numberOfLines={1}>
                   {units(asset.quantity)}
                 </T>
+                {asset.estimated !== null ? (
+                  <T kind="small" color={asset.estimated >= 0 ? c.green : c.red}>
+                    {price(asset.estimated, true)} est.
+                  </T>
+                ) : null}
               </View>
               {onMain ? (
                 <>
@@ -181,10 +252,30 @@ function Portfolio({ wallet, inspect, source }: { wallet: Wallet; inspect: (mint
       {onMain ? (
         <View style={styles.card}>
           <T kind="section">Trading PnL</T>
+          {marks.estimated !== null ? (
+            <View style={{ gap: 5 }}>
+              <T kind="small">Estimated unrealized · {marks.covered} manual entries</T>
+              <T kind="section" color={marks.estimated >= 0 ? c.green : c.red}>
+                {price(marks.estimated, true)}
+              </T>
+              <T kind="small">Current value minus your entry prices on the tokens held. Fees excluded.</T>
+            </View>
+          ) : null}
+          {marks.rows.some((r) => r.value !== null && r.quantity > 0) ? (
+            <Action
+              label={marks.covered ? 'Edit entry prices' : 'Estimate from entry prices'}
+              variant="secondary"
+              onPress={() => setEditing(true)}
+            />
+          ) : null}
+          {editing ? (
+            <EntryPrices wallet={wallet} marks={marks} source={source} close={() => setEditing(false)} />
+          ) : null}
           {source === 'pro' ? (
             <>
               {pnl ? (
                 <View style={styles.stack}>
+                  <T kind="strong">CoinGecko trade history</T>
                   <View style={styles.split}>
                     <View style={styles.flex}>
                       <T kind="small">Realized</T>

@@ -1,0 +1,7 @@
+**
+!proxy/
+!proxy/src/
+!proxy/src/*.ts
+!proxy/package.json
+!shared/
+!shared/*.ts

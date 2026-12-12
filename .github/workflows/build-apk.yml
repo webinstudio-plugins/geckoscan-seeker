@@ -108,40 +108,11 @@ jobs:
           if-no-files-found: error
           compression-level: 0
   android-test:
-    runs-on: ubuntu-latest
     needs: build
-    timeout-minutes: 23
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v5
-        with:
-          name: geckoscan-seeker-release
-      - name: Prepare Android KVM and pinned Solana Mobile Fake Wallet
-        run: |
-          sha256sum -c "$APK.sha256"
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          curl --fail --location --retry 3 'https://github.com/solana-mobile/mobile-wallet-adapter/releases/download/%40solana-mobile/wallet-standard-mobile%400.7.2/fakewallet-v1-debug.apk' -o fakewallet.apk
-          echo 'fef985bb36a33b1952504b6be3c7c8b16acc61deeed6dcd151f9d72f5685d150  fakewallet.apk' | sha256sum -c -
-      - name: Install, open, authorize and verify an Ed25519 proof
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          profile: pixel_6
-          target: google_apis
-          disable-animations: true
-          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 tools/emulator.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: android-proof
-          path: reports/android
-          if-no-files-found: warn
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/android-smoke.yml
   release:
     if: startsWith(github.ref, 'refs/tags/v') || (inputs.publish && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest

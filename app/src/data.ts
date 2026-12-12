@@ -131,6 +131,13 @@ export async function readMarkets(feed: Feed) {
 export async function readQuotes(mints: string[]) {
   const addresses = [...new Set(mints)].sort()
   if (!addresses.length || addresses.length > 24 || !addresses.every(isMint)) throw new Error('Invalid watchlist.')
+  if (addresses.length === 1) {
+    const fresh = cache.get((await origin()) + '/v1/scan/' + addresses[0]) as Snapshot<Scan> | undefined
+    if (fresh && Date.now() - fresh.asOf < 25_000 && fresh.data.price !== null && fresh.data.liquidity !== null) {
+      const { mint, price, change, liquidity, volume } = fresh.data
+      return { source: fresh.source, asOf: fresh.asOf, data: [{ mint, price, change, liquidity, volume }] }
+    }
+  }
   const result = await data<Quote[]>('/v1/quotes?mints=' + addresses.join(','), () => quotes(addresses, publicRead))
   if (!Array.isArray(result.data)) throw new Error('Invalid price feed.')
   return result

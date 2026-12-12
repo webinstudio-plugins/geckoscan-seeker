@@ -102,19 +102,32 @@ export async function portfolio(owner: string, network: Network): Promise<Holdin
 }
 
 export const known = (mint: string) => [...featured, ...stocks].find((t) => t.mint === mint)
-export function markToMarket(assets: Asset[], quotes: Quote[]) {
+export function positionId(asset: Asset) {
+  return asset.native ? 'native' : asset.mint
+}
+export function markToMarket(assets: Asset[], quotes: Quote[], costs: Record<string, number> = {}) {
   const rows = assets
     .map((asset) => {
       const q = quotes.find((q) => q.mint === asset.mint)
       const value = q?.price != null && q.price >= 0 ? asset.quantity * q.price : null
       const delta = value !== null && q?.change != null && q.change > -100 ? value - value / (1 + q.change / 100) : null
       const label = asset.native ? 'SOL' : asset.mint === SOL ? 'wSOL' : known(asset.mint)?.symbol
-      return { ...asset, value, delta, label }
+      const cost = costs[positionId(asset)]
+      const estimated =
+        cost != null && cost >= 0 && Number.isFinite(cost) && value !== null ? value - asset.quantity * cost : null
+      return { ...asset, value, delta, label, estimated }
     })
     .sort((a, b) => (b.value ?? -1) - (a.value ?? -1))
-  function sum(field: 'value' | 'delta') {
+  function sum(field: 'value' | 'delta' | 'estimated') {
     const items = rows.map((r) => r[field]).filter((v) => v !== null)
     return items.length ? items.reduce((acc, v) => acc + v, 0) : null
   }
-  return { rows, value: sum('value'), delta: sum('delta'), unpriced: rows.filter((r) => r.value === null).length }
+  return {
+    rows,
+    value: sum('value'),
+    delta: sum('delta'),
+    estimated: sum('estimated'),
+    covered: rows.filter((r) => r.estimated !== null).length,
+    unpriced: rows.filter((r) => r.value === null).length,
+  }
 }

@@ -59,23 +59,28 @@ export async function scan(mint: string, read: Read, source: Source, now = Date.
       return null
     }
   }
+  // GeckoTerminal's public quota is small. Its token endpoint can include both
+  // the aggregate reserves and the top three pools in one response.
+  const pro = source === 'pro'
   const [priceList, metadata, poolList, holderList] = await Promise.all([
-    optional('price', quotes([mint], read)),
+    pro ? optional('price', quotes([mint], read)) : null,
     optional('security', read(token + '/info', 120)),
-    optional('pools', read(token + '/pools?' + include, 60)),
-    source === 'pro' ? optional('holders', read(token + '/top_holders', 300)) : null,
+    optional('pools', read(token + (pro ? '/pools?' + include : '?include=top_pools'), pro ? 60 : 30)),
+    pro ? optional('holders', read(token + '/top_holders', 300)) : null,
   ])
   const info = details(metadata)
-  const quote = priceList?.[0]
-  const rawPools = array(record(poolList).data).filter(
+  const tokenInfo = pro ? imageFor(mint, poolList) : details(poolList)
+  const rawPools = array(record(poolList)[pro ? 'data' : 'included']).filter(
     (pool) => toPool(pool) && [related(pool, 'base_token'), related(pool, 'quote_token')].includes(mint),
   )
+  const base = related(rawPools[0], 'base_token') === mint
+  const quote = pro || base || !rawPools.length ? priceList?.[0] : (await optional('price', quotes([mint], read)))?.[0]
   const pools = rawPools
     .map(toPool)
     .filter((p) => p !== null)
     .slice(0, 3)
   const best = pools[0]
-  if (!best && quote?.price == null && info.address !== mint) {
+  if (!best && quote?.price == null && info.address !== mint && tokenInfo.address !== mint) {
     const failure = errors.find((e) => e instanceof MarketError && e.status !== 404)
     if (failure) throw failure
     throw new MarketError(404, 'No Solana token found. Check that this is a mint, not a wallet or pool address.')
@@ -87,8 +92,6 @@ export async function scan(mint: string, read: Read, source: Source, now = Date.
         optional('trades', read(path + '/trades', 30)),
       ])
     : [null, null]
-  const tokenInfo = imageFor(mint, poolList)
-  const base = related(rawPools[0], 'base_token') === mint
   const top = attrs(rawPools[0])
   const known = featured.find((t) => t.mint === mint)
   return {
@@ -97,10 +100,10 @@ export async function scan(mint: string, read: Read, source: Source, now = Date.
     symbol: clean(info.symbol ?? tokenInfo.symbol, known?.symbol ?? fallbackName(mint), 16),
     image: imageUrl(info.image_url ?? tokenInfo.image_url),
     decimals: num(info.decimals ?? tokenInfo.decimals ?? known?.decimals),
-    price: quote?.price ?? num(base ? top.base_token_price_usd : top.quote_token_price_usd),
+    price: quote?.price ?? num(tokenInfo.price_usd) ?? num(base ? top.base_token_price_usd : top.quote_token_price_usd),
     change: quote?.change ?? (base ? num(record(top.price_change_percentage).h24) : null),
-    liquidity: quote?.liquidity ?? null,
-    volume: quote?.volume ?? null,
+    liquidity: quote?.liquidity ?? num(tokenInfo.total_reserve_in_usd),
+    volume: quote?.volume ?? num(record(tokenInfo.volume_usd).h24),
     createdAt: best?.createdAt ?? null,
     pair: best?.pair ?? null,
     dex: best?.dex ?? null,

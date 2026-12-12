@@ -9,6 +9,7 @@ export function useWallet() {
   const [network, setNetwork] = useState<Network>('devnet')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [costs, setCosts] = useState<Record<string, number>>({})
   const locked = useRef(false)
   async function perform(op: Operation) {
     if (locked.current) return
@@ -41,6 +42,7 @@ export function useWallet() {
       setError('Disconnected here. Check your wallet to revoke any remaining authorization.')
     } finally {
       setSession(null)
+      setCosts({})
       setProof(null)
       setBusy(false)
       locked.current = false
@@ -52,6 +54,18 @@ export function useWallet() {
     setNetwork(chain)
     setProof(null)
   }
-  return { session, proof, network, busy, error, perform, disconnect, selectNetwork, clearError: () => setError('') }
+  return {
+    session,
+    proof,
+    network,
+    busy,
+    error,
+    costs,
+    setCosts,
+    perform,
+    disconnect,
+    selectNetwork,
+    clearError: () => setError(''),
+  }
 }
 export type Wallet = ReturnType<typeof useWallet>

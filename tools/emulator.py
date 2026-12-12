@@ -63,6 +63,35 @@ def find(pattern, seconds=30, approve=False, tap=False):
     raise AssertionError(f"Timed out waiting for {pattern}")
 
 
+def check_alert():
+    find("watch-token|^Watch$", tap=True)
+    find("option-liquidity|DEX liquidity", tap=True)
+    find("watch-target|Target in USD", tap=True)
+    # A one-dollar floor set to "at or above" is intentionally already met.
+    adb("shell", "input", "text", "1")
+    if re.search(r"m(InputShown|IsInputViewShown)=true", adb("shell", "dumpsys", "input_method")):
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(.6)
+    shot("alert-form")
+    find("save-watch|Save alert", tap=True)
+    find("alert-rule|View token")
+    time.sleep(3)
+    shot("alerts")
+    find("Target met|Last notification", 20)
+    adb("shell", "cmd", "statusbar", "expand-notifications")
+    time.sleep(1)
+    shot("notification")
+    for node in tree():
+        if node.get("package") == "com.android.systemui" and re.search("SKR liquidity", label(node), re.I):
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds", "")))
+            adb("shell", "input", "tap", str((x1+x2)//2), str((y1+y2)//2))
+            find("risk-card|Risk score", 25)
+            shot("alert-open")
+            print("Notification deep link returned to token report", flush=True)
+            return
+    raise AssertionError("Threshold notification was not visible")
+
+
 def main():
     if not os.environ.get("GITHUB_ACTIONS") or "1" not in {
         adb("shell", "getprop", "ro.kernel.qemu"), adb("shell", "getprop", "ro.boot.qemu"),
@@ -71,6 +100,7 @@ def main():
     assert "Success" in adb("install", "fakewallet.apk")
     assert "Success" in adb("install", os.environ["APK"])
     adb("shell", "pm", "grant", APP, "android.permission.POST_NOTIFICATIONS")
+    adb("shell", "pm", "grant", APP, "android.permission.CAMERA")
     adb("logcat", "-c")
     adb("shell", "am", "start", "-W", "-n", APP + "/.MainActivity")
     find("tab-wallet|^Wallet$", 55)
@@ -92,23 +122,21 @@ def main():
     time.sleep(6)
     shot("markets")
     find("tab-scan|^Scan$", tap=True)
-    find("quick-SKR|Scan SKR", tap=True)
     try:
+        find("camera|Open camera", tap=True)
+        shot("camera")
+        find("Checking Solana pools|report-symbol|risk-card|No Solana token|busy. Retry", seconds=22)
+        print("Camera decoded SKR image", flush=True)
         find("risk-card|Risk score", seconds=36)
+        find("SKR", seconds=10)
         shot("report")
         adb("shell", "input", "swipe", "500", "1600", "500", "640", "450")
         time.sleep(.7)
         shot("liquidity")
-        find("watch-token|^Watch$", tap=True)
-        find("offset-5|^\\+5%", tap=True)
-        shot("alert-form")
-        find("save-watch|Save alert", tap=True)
-        find("alert-rule|View token")
-        time.sleep(2)
-        shot("alerts")
-    except AssertionError:
-        shot("market-unavailable")
-        print("::warning::Live market inspection was incomplete. Review emulator captures.")
+        check_alert()
+    except AssertionError as err:
+        shot("market-incomplete")
+        print(f"::warning::Live market inspection was incomplete. {err}. Review emulator captures.")
 
 
 if __name__ == "__main__":

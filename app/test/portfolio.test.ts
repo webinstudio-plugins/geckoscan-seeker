@@ -18,4 +18,11 @@ test('aggregates SPL accounts, keeps missing marks unknown and backs out a true 
   assert.equal(data.delta, 5)
   assert.equal(data.unpriced, 1)
   assert.equal(markToMarket(assets, []).delta, null)
+  const manual = markToMarket(assets, [{ mint: SKR, price: 3, change: 50, volume: null, liquidity: null }], {
+    [SKR]: 4,
+    native: 1,
+  })
+  assert.equal(manual.estimated, -5)
+  assert.equal(manual.covered, 1)
+  assert.equal(markToMarket(assets, []).estimated, null)
 })

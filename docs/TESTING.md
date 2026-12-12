@@ -1,0 +1,52 @@
+# Android verification
+
+## Reproducible checks
+
+Use Node 24. Run from the repository root with dependencies installed in `app/`, `proxy/` and `tools/`.
+
+```sh
+npm --prefix app run check
+npm --prefix app run lint
+npm --prefix proxy run typecheck
+npm --prefix proxy test
+npm --prefix proxy run build
+node tools/secrets.mjs
+cd app
+npx expo install --check
+npx expo-doctor@latest
+npx expo config --type public
+npx expo prebuild --platform android --clean --no-install
+npx expo export --platform android --max-workers 2
+```
+
+Prebuild replaces the generated Android directory. Make native changes in [the Expo plugin](../app/plugins/withAndroid.js). It configures wallet intent visibility, disables backups, permits loopback development and wires release signing into Gradle.
+
+From the repository root, the following opt-in commands use a **server-only** environment. The live test starts and closes an ephemeral loopback listener. The PNG generator calls that same service, derives the score from live fields and stores only the two rendered images.
+
+```sh
+node --env-file=/absolute/path/to/server.env --test proxy/test/live.ts
+node --env-file=/absolute/path/to/server.env tools/screenshots.mjs
+node --env-file=/absolute/path/to/server.env tools/secrets.mjs path/to/geckoscan-seeker-release.apk
+```
+
+Do not load a server environment into an Expo command. No live secret is needed in GitHub Actions. The scanner looks for credential patterns, server config in client files, and optional exact in-memory matches in the working tree, reachable Git blobs and decompressed APK entries. Pattern scans alone cannot prove that an arbitrary credential is absent.
+
+## Android release gate
+
+The [workflow](../.github/workflows/build-apk.yml) uses a clean Linux runner, Node 24, Java 17, Android SDK, Expo prebuild and Gradle. It checks the APK's signer against the generated certificate, ABIs, Android package and bundled JavaScript. It uploads the APK and SHA-256 checksum, then installs that exact artifact and a checksum-pinned [Solana Mobile Fake Wallet](https://github.com/solana-mobile/mobile-wallet-adapter/releases) on an API 35 x86_64 emulator.
+
+[The device test](../tools/emulator.py) uses Android UI Automator output to find actual controls. It approves authorization and a message only inside Fake Wallet on the disposable Actions emulator. It requires GeckoScan to verify the returned Ed25519 signature. A failed connect or proof prevents publication. It also captures the markets and watch flow when the shared runner can reach GeckoTerminal. Inspect the separate `android-proof` artifact for evidence.
+
+For a practice run use `gh workflow run build-apk.yml --ref main -f publish=false`. To publish, set `publish=true` on main or push a version tag beginning with `v`. Publishing is restricted to the job with release write permission. The job downloads its new release asset and compares the bytes to the tested artifact.
+
+By default each build generates a new 3072-bit RSA identity inside its runner. An earlier test install with a different signer must be uninstalled before installing the next one. Uninstalling deletes watches. For repeatable store signing, supply private Actions secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_SIGNING_PASSWORD` before the first store build. Use a keystore with alias `geckoscan` and matching key and store passwords. Back up the identity securely outside Git and increment Android versionCode for updates.
+
+## On a phone
+
+1. Install a compatible wallet and GeckoScan. Open **Wallet → Devnet → Connect wallet**. Approve in the wallet. Use **Sign & verify** and inspect the message and signature. No funding is required. Declining must return safely to the app.
+2. Run the [local Pro proxy](DEPLOYMENT.md) or enter the production HTTPS origin. Confirm the data-source badge, tap its attribution link and return to the scanner.
+3. Scan the [SKR mint QR](qr/skr.png) from a second screen. Deny camera permission once and try **Paste** to check the alternative path. Arbitrary URLs and invalid mints must fail without launching a browser.
+4. Review the risk breakdown, pool direction, supply concentration and mint controls. Tap **Sign & verify** on the report to bind that mint to your one-time proof.
+5. Tap **Watch**, allow notifications and choose an already-met target, such as a price **at or above** a value just below the current quote. Check that it fires once and tapping it reopens the mint. Add a DEX liquidity floor, pause it, resume and remove it. Reopen the app to check persistence.
+6. A funded devnet wallet can review a wrap. It creates or reuses the owner's associated token account and syncs the deposited lamports. Mainnet Jupiter orders are separate. A demo can stop on the review screen. A signed mainnet swap incurs fees and moves real assets.
+7. On mainnet, check portfolio balances, Genesis verification and SKR. If you have an Analyst proxy, explicitly choose **Load CoinGecko PnL**. Disconnect before switching networks.

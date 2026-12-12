@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: geckoscan-proxy
+    runtime: docker
+    dockerfilePath: ./proxy/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: off
+    envVars:
+      - key: COINGECKO_PRO_API_KEY
+        sync: false
