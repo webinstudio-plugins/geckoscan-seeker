@@ -1,0 +1,168 @@
+name: Android release
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the tested installable APK to GitHub Releases
+        type: boolean
+        required: true
+        default: false
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: geckoscan-android
+  cancel-in-progress: false
+env:
+  NODE_OPTIONS: --max-old-space-size=2048
+  CI: '1'
+  EXPO_NO_TELEMETRY: '1'
+  EXPO_NO_DOTENV: '1'
+  EXPO_PUBLIC_PROXY_URL: ${{ vars.EXPO_PUBLIC_PROXY_URL }}
+  APK: geckoscan-seeker-release.apk
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            tools/package-lock.json
+            proxy/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - name: Dependencies and checks
+        run: |
+          npm ci --prefix tools --no-audit --no-fund
+          npm ci --prefix app --no-audit --no-fund
+          npm ci --prefix proxy --no-audit --no-fund
+          node tools/secrets.mjs
+          npm --prefix app run check
+          npm --prefix proxy run typecheck
+          npm --prefix proxy test
+          npm --prefix proxy run build
+      - name: Generate native Android project
+        working-directory: app
+        run: |
+          npx expo config --type public > /dev/null
+          npx expo prebuild --platform android --clean --no-install
+          chmod +x android/gradlew
+      - name: Generate signing identity and build release
+        working-directory: app/android
+        env:
+          GECKO_KEYSTORE: ${{ runner.temp }}/geckoscan.jks
+          SIGNING_STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f "$GECKO_KEYSTORE"' EXIT
+          if [[ -n "$SIGNING_STORE" ]]; then
+            export GECKO_SIGNING_PASSWORD="${SIGNING_PASSWORD:?missing signing password}"
+            echo "$SIGNING_STORE" | base64 --decode > "$GECKO_KEYSTORE"
+          else
+            export GECKO_SIGNING_PASSWORD="$(openssl rand -hex 32)"
+            echo "::add-mask::$GECKO_SIGNING_PASSWORD"
+            keytool -genkeypair -keystore "$GECKO_KEYSTORE" -storepass:env GECKO_SIGNING_PASSWORD \
+              -keypass:env GECKO_SIGNING_PASSWORD -alias geckoscan -keyalg RSA -keysize 3072 \
+              -validity 10000 -dname 'CN=GeckoScan Seeker, O=webinstudio-plugins'
+          fi
+          unset SIGNING_STORE SIGNING_PASSWORD
+          ./gradlew assembleRelease --no-daemon --no-parallel --max-workers=2 --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
+            -Pkotlin.compiler.execution.strategy=in-process -PreactNativeArchitectures=arm64-v8a,x86_64
+          cp app/build/outputs/apk/release/app-release.apk "../../$APK"
+          cd ../..
+          BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/cert.txt"
+          expected=$(keytool -exportcert -alias geckoscan -keystore "$GECKO_KEYSTORE" -storepass:env GECKO_SIGNING_PASSWORD | sha256sum | cut -d' ' -f1)
+          grep -Fi "$expected" "$RUNNER_TEMP/cert.txt"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" > "$RUNNER_TEMP/badging"
+          grep "package: name='com.webinstudio.geckoscan'" "$RUNNER_TEMP/badging"
+          grep 'native-code:' "$RUNNER_TEMP/badging" | grep arm64-v8a | grep x86_64
+          ! grep 'uses-permission.*RECORD_AUDIO' "$RUNNER_TEMP/badging"
+          node tools/secrets.mjs "$APK"
+          sha256sum "$APK" > "$APK.sha256"
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: geckoscan-seeker-release
+          path: |
+            geckoscan-seeker-release.apk
+            geckoscan-seeker-release.apk.sha256
+          if-no-files-found: error
+          compression-level: 0
+  android-test:
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 23
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: geckoscan-seeker-release
+      - name: Prepare Android KVM and pinned Solana Mobile Fake Wallet
+        run: |
+          sha256sum -c "$APK.sha256"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          curl --fail --location --retry 3 'https://github.com/solana-mobile/mobile-wallet-adapter/releases/download/%40solana-mobile/wallet-standard-mobile%400.7.2/fakewallet-v1-debug.apk' -o fakewallet.apk
+          echo 'fef985bb36a33b1952504b6be3c7c8b16acc61deeed6dcd151f9d72f5685d150  fakewallet.apk' | sha256sum -c -
+      - name: Install, open, authorize and verify an Ed25519 proof
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 tools/emulator.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-proof
+          path: reports/android
+          if-no-files-found: warn
+  release:
+    if: startsWith(github.ref, 'refs/tags/v') || (inputs.publish && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    needs: android-test
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: geckoscan-seeker-release
+      - name: Publish verified download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum -c "$APK.sha256"
+          tag="${GITHUB_REF_NAME}"
+          if [[ "$GITHUB_REF" != refs/tags/* ]]; then tag="v1.0.${GITHUB_RUN_NUMBER}"; fi
+          gh release create "$tag" "$APK" "$APK.sha256" --target "$GITHUB_SHA" \
+            --title "GeckoScan Seeker $tag" --latest \
+            --notes "Native Android arm64 and x86_64. Install an MWA wallet before connecting. Use Devnet for a no-transfer proof. APK verified on an Android emulator. See the README for data sources, permissions and installation."
+          gh release download "$tag" -p "$APK" -D check
+          cmp "$APK" "check/$APK"

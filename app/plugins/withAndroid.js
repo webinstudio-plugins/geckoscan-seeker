@@ -1,0 +1,52 @@
+const { withAndroidManifest, withDangerousMod, withAppBuildGradle } = require('expo/config-plugins')
+const { mkdir, writeFile } = require('node:fs/promises')
+const path = require('node:path')
+
+module.exports = function withAndroid(config) {
+  withAndroidManifest(config, (mod) => {
+    const manifest = mod.modResults.manifest
+    const app = manifest.application[0]
+    app.$['android:networkSecurityConfig'] = '@xml/geckoscan_network'
+    app.$['android:allowBackup'] = 'false'
+    manifest.queries ??= [{}]
+    manifest.queries[0].intent ??= []
+    manifest.queries[0].intent.push({
+      action: [{ $: { 'android:name':'android.intent.action.VIEW' } }],
+      category: [{ $: { 'android:name':'android.intent.category.BROWSABLE' } }],
+      data: [{ $: { 'android:scheme':'solana-wallet' } }],
+    })
+    return mod
+  })
+  // Keep MWA loopback WebSockets and USB development available, while enforcing HTTPS off-device.
+  withDangerousMod(config, ['android', async (mod) => {
+    const folder = path.join(mod.modRequest.platformProjectRoot,'app/src/main/res/xml')
+    await mkdir(folder, { recursive: true })
+    await writeFile(path.join(folder,'geckoscan_network.xml'), `<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+  <base-config cleartextTrafficPermitted="false" />
+  <domain-config cleartextTrafficPermitted="true">
+    <domain>localhost</domain>
+    <domain>127.0.0.1</domain>
+  </domain-config>
+</network-security-config>
+`)
+    return mod
+  }])
+  return withAppBuildGradle(config, mod => {
+    const original = mod.modResults.contents
+    const updated = original
+      .replace(/signingConfigs\s*\{/, `signingConfigs {
+        if (System.getenv("GECKO_KEYSTORE")) {
+            gecko {
+                storeFile file(System.getenv("GECKO_KEYSTORE"))
+                storePassword System.getenv("GECKO_SIGNING_PASSWORD")
+                keyAlias "geckoscan"
+                keyPassword System.getenv("GECKO_SIGNING_PASSWORD")
+            }
+        }`)
+      .replace(/(release\s*\{[^{}]*?)signingConfig signingConfigs.debug/, '$1signingConfig System.getenv("GECKO_KEYSTORE") ? signingConfigs.gecko : signingConfigs.debug')
+    if (!updated.includes('signingConfigs.gecko')) throw new Error('Unexpected Expo Gradle template. Review release signing.')
+    mod.modResults.contents = updated
+    return mod
+  })
+}

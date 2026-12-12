@@ -1,0 +1,22 @@
+{
+  "name": "geckoscan-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env.local src/server.ts",
+    "start": "node src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "test:live": "node --env-file-if-exists=.env.local --test test/live.ts",
+    "build": "esbuild src/worker.ts --bundle --format=esm --platform=browser --target=es2022 --outfile=dist/server/index.js",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.27.0",
+    "typescript": "~6.0.3",
+    "wrangler": "^4.50.0"
+  }
+}
