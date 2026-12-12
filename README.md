@@ -13,7 +13,7 @@ Built for the [Superteam × CoinGecko Long Tail Seeker Mobile Apps track](https:
   <img src="docs/screenshots/android-wallet.png" width="24%" alt="Verified devnet signature from Solana Mobile Fake Wallet">
 </p>
 
-Captured on an Android 15 emulator during the [signed APK rehearsal](https://github.com/webinstudio-plugins/geckoscan-seeker/actions/runs/48912888367). The app used CoinGecko’s public onchain feed and a disposable devnet account. The liquidity threshold was deliberately set below the live value to show immediate delivery.
+These are Android 15 emulator captures from the [v1.0.0 release run](https://github.com/webinstudio-plugins/geckoscan-seeker/actions/runs/48914731490). The app used CoinGecko’s public onchain feed and a disposable devnet account. The liquidity threshold was deliberately set below the live value to show immediate delivery. [See the APK checksum and repeat the signature checks](docs/TESTING.md#v100-release-evidence).
 
 ## Try it on Android
 
